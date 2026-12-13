@@ -2,10 +2,14 @@
 
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:intl/intl.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/confirm_box.dart';
+import 'package:lpg_station/widget/night_ui.dart';
+import 'package:lpg_station/widget/progress_row.dart';
 import 'package:lpg_station/widget/dispatch_sheet.dart';
 
 class SaleList extends StatefulWidget {
@@ -36,6 +40,9 @@ class _SaleListState extends State<SaleList> {
 
   StationDto? _selectedStation;
   CustomerDto? _selectedCustomer;
+  String? _statusFilter; // null = all statuses
+
+  static const List<String> _statuses = ['Draft', 'Confirmed', 'Dispatched', 'Delivered'];
 
   final _currencyFormat = NumberFormat('#,##0', 'en_US');
   final _dateFormat = DateFormat('d/M/yyyy');
@@ -119,13 +126,18 @@ class _SaleListState extends State<SaleList> {
     }
   }
 
-  List<SaleDto> get _filteredSales => _sales.where((s) {
+  /// Sales after the customer filter (status chips count from these).
+  List<SaleDto> get _customerSales => _sales.where((s) {
     if (_selectedCustomer != null &&
         s.customerID != _selectedCustomer!.customerID) {
       return false;
     }
     return true;
   }).toList();
+
+  List<SaleDto> get _filteredSales => _customerSales
+      .where((s) => _statusFilter == null || s.status == _statusFilter)
+      .toList();
 
   // ════════════════════════════ NAVIGATION ═════════════════════════════
 
@@ -168,26 +180,12 @@ class _SaleListState extends State<SaleList> {
       }
     }
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Sale', style: TextStyle(color: Colors.black)),
-        content: Text(
-          'Delete invoice ${sale.invoiceNo}? This cannot be undone.',
-          style: const TextStyle(color: Colors.black),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final ok = await showConfirmBox(
+      context,
+      title: 'Delete sale?',
+      message: 'Delete invoice ${sale.invoiceNo}? This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
 
     if (ok == true) {
@@ -225,34 +223,16 @@ class _SaleListState extends State<SaleList> {
 
     if (!sale.canAdvanceStage) return;
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          'Move to ${sale.nextStatus}?',
-          style: const TextStyle(color: Colors.black, fontSize: 17),
-        ),
-        content: Text(
-          'Update ${sale.invoiceNo} from "${sale.status}" to "${sale.nextStatus}"?',
-          style: const TextStyle(color: Colors.black),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _stageColor(sale.nextStatus),
-            ),
-            child: Text(
-              'Move to ${sale.nextStatus}',
-              style: const TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+    final ok = await showConfirmBox(
+      context,
+      title: sale.nextStatus == 'Delivered'
+          ? 'Mark as delivered?'
+          : 'Move to ${sale.nextStatus}?',
+      message: sale.nextStatus == 'Delivered'
+          ? '${sale.invoiceNo} · ${sale.customerName}. Collect KSh ${_currencyFormat.format(sale.total)}.'
+          : 'Update ${sale.invoiceNo} from ${sale.status} to ${sale.nextStatus}.',
+      confirmLabel: sale.nextStatus == 'Delivered' ? 'Delivered' : sale.nextStatus,
+      icon: _stageIcon(sale.nextStatus),
     );
 
     if (ok != true) return;
@@ -296,32 +276,13 @@ class _SaleListState extends State<SaleList> {
       return;
     }
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text(
-          'Revert Dispatch?',
-          style: TextStyle(color: Colors.black, fontSize: 17),
-        ),
-        content: Text(
-          'This will move ${sale.invoiceNo} back to Confirmed status and reset all tagged cylinders to Store.\n\nContinue?',
-          style: const TextStyle(color: Colors.black),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-            child: const Text(
-              'Revert Dispatch',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+    final ok = await showConfirmBox(
+      context,
+      title: 'Revert dispatch?',
+      message:
+          'This moves ${sale.invoiceNo} back to Confirmed and returns all tagged cylinders to the store.',
+      confirmLabel: 'Revert',
+      icon: Icons.undo,
     );
 
     if (ok == true) {
@@ -337,7 +298,7 @@ class _SaleListState extends State<SaleList> {
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(
         content: Text(msg),
         backgroundColor: isError ? Colors.red : Colors.green,
       ),
@@ -347,15 +308,15 @@ class _SaleListState extends State<SaleList> {
   Color _stageColor(String status) {
     switch (status) {
       case 'Draft':
-        return const Color(0xFF2196F3);
+        return AppColors.raised;
       case 'Confirmed':
-        return const Color(0xFF4CAF50);
+        return const Color(0xFF1E4A6B);
       case 'Dispatched':
-        return const Color(0xFF9C27B0);
+        return const Color(0xFF8A3A12);
       case 'Delivered':
-        return const Color(0xFF4CAF50);
+        return AppColors.successBorder;
       default:
-        return Colors.grey;
+        return AppColors.raised;
     }
   }
 
@@ -534,7 +495,7 @@ class _SaleListState extends State<SaleList> {
   Widget build(BuildContext context) {
     if (_isLoadingStations) {
       return Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
+        child: CircularProgressIndicator(color: AppColors.accent),
       );
     }
     return Column(
@@ -546,144 +507,76 @@ class _SaleListState extends State<SaleList> {
   }
 
   Widget _buildFilterBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: Column(
-        children: [
-          // ── "Sales" Header + Add Button (hidden for drivers) ──────────
-          if (!_isDriver)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Sales',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: widget.onNavigateToAdd,
-                    icon: const Icon(
-                      Icons.add_circle,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Add',
-                      style: TextStyle(color: Colors.white, fontSize: 13),
-                    ),
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppTheme.primaryOrange.withOpacity(0.25),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    final base = _customerSales;
+    int count(String? st) => st == null ? base.length : base.where((x) => x.status == st).length;
 
-          // ── Station Dropdown ──────────────────────────────────────────────
-          GestureDetector(
-            onTap: _stations.length > 1 ? _showStationSelector : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.warehouse,
-                    color: AppTheme.primaryOrange,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _selectedStation?.stationName ?? '--Select Station--',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: _selectedStation != null
-                            ? Colors.black87
-                            : const Color(0xFF757575),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (_stations.length > 1)
-                    const Icon(
-                      Icons.keyboard_arrow_down,
-                      color: Color(0xFF757575),
-                      size: 22,
-                    ),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── Title + New (hidden for drivers) ─────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Sales', style: AppTheme.screenTitle)),
+                if (!_isDriver)
+                  AccentButton(label: 'New', icon: Icons.add, onPressed: widget.onNavigateToAdd),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
-          // ── Customer Dropdown ─────────────────────────────────────────────
-          GestureDetector(
-            onTap: _selectedStation == null || _isLoadingCustomers
-                ? null
-                : _showCustomerSelector,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+          // ── Station + customer pickers ────────────────────────────────
+          Row(
+            children: [
+              Expanded(
+                child: PickerButton(
+                  icon: Icons.location_on_outlined,
+                  iconColor: AppColors.accentText,
+                  label: _selectedStation?.stationName ??
+                      (_stations.length > 1 ? 'All stations' : 'Select station'),
+                  showChevron: _stations.length > 1,
+                  onTap: _stations.length > 1 ? _showStationSelector : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PickerButton(
+                  icon: Icons.person_outline,
+                  label: _isLoadingCustomers
+                      ? 'Loading…'
+                      : (_selectedCustomer?.customerName ?? 'All customers'),
+                  onTap: _selectedStation == null || _isLoadingCustomers
+                      ? null
+                      : _showCustomerSelector,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // ── Status chips ──────────────────────────────────────────────
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                FilterChipButton(
+                  label: 'All ${count(null)}',
+                  selected: _statusFilter == null,
+                  onTap: () => setState(() => _statusFilter = null),
+                ),
+                for (final st in _statuses) ...[
+                  const SizedBox(width: 6),
+                  FilterChipButton(
+                    label: '$st ${count(st)}',
+                    selected: _statusFilter == st,
+                    onTap: () => setState(() => _statusFilter = st),
                   ),
                 ],
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.person, color: AppTheme.primaryOrange, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _isLoadingCustomers
-                          ? 'Loading...'
-                          : (_selectedCustomer?.customerName ??
-                                'Select Customer'),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: _selectedCustomer != null
-                            ? Colors.black87
-                            : const Color(0xFF757575),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_down,
-                    color: Color(0xFF757575),
-                    size: 22,
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -693,67 +586,40 @@ class _SaleListState extends State<SaleList> {
 
   Widget _buildSalesContent() {
     if (_isLoadingSales) {
-      return Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
-      );
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
     if (_errorMessage != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _loadSales(_selectedStation?.stationID),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: 'Could not load sales',
+        message: _errorMessage,
+        action: AccentButton(
+          label: 'Try again',
+          onPressed: () => _loadSales(_selectedStation?.stationID),
         ),
       );
     }
-    if (_filteredSales.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 64,
-              color: Colors.white.withOpacity(0.3),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No sales found',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final sales = _filteredSales;
     return RefreshIndicator(
       onRefresh: () => _loadSales(_selectedStation?.stationID),
-      color: AppTheme.primaryBlue,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        itemCount: _filteredSales.length,
-        itemBuilder: (_, i) => _buildSwipeableCard(_filteredSales[i]),
-      ),
+      color: AppColors.accent,
+      backgroundColor: AppColors.surface,
+      child: sales.isEmpty
+          ? ListView(
+              children: [
+                const SizedBox(height: 60),
+                EmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: _statusFilter == null ? 'No sales yet' : 'No $_statusFilter sales',
+                  message: _isDriver ? null : 'Tap New to record a sale.',
+                ),
+              ],
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: sales.length,
+              itemBuilder: (_, i) => _buildSwipeableCard(sales[i]),
+            ),
     );
   }
 
@@ -779,11 +645,11 @@ class _SaleListState extends State<SaleList> {
       key: Key('sale_${sale.lpgSaleID}'),
       background: Container(
         alignment: Alignment.centerLeft,
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.only(left: 20),
         decoration: BoxDecoration(
           color: _stageColor(sale.nextStatus),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -803,11 +669,11 @@ class _SaleListState extends State<SaleList> {
       ),
       secondaryBackground: Container(
         alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: Colors.red,
-          borderRadius: BorderRadius.circular(12),
+          color: AppColors.deleteButton,
+          borderRadius: BorderRadius.circular(18),
         ),
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -873,6 +739,9 @@ class _SaleListState extends State<SaleList> {
         // ── ADD THESE TWO LINES ────────────────────────────────────────────
         showRevertButton: _isAdmin && sale.status == 'Dispatched',
         onRevertDispatch: () => _revertDispatch(sale),
+        // Buttons on the card do the same as the swipes (same permission rules).
+        onAdvance: canRight ? () => _confirmAdvanceStage(sale) : null,
+        onDelete: canLeft ? () => _confirmDelete(sale) : null,
       ),
     );
   }
@@ -930,15 +799,25 @@ class _SaleListState extends State<SaleList> {
       child: TextField(
         controller: ctrl,
         autofocus: true,
-        style: const TextStyle(color: Colors.black87),
+        style: const TextStyle(color: AppColors.text),
+        cursorColor: AppColors.accent,
         decoration: InputDecoration(
           hintText: hint,
+          hintStyle: const TextStyle(color: AppColors.textMuted),
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: const Icon(Icons.search),
+          fillColor: AppColors.background,
+          prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -959,9 +838,11 @@ class _SaleListState extends State<SaleList> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Card(
-        color: isSelected
-            ? AppTheme.primaryOrange.withOpacity(0.2)
-            : Colors.white.withOpacity(0.1),
+        color: isSelected ? AppColors.badgeBg : AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: isSelected ? AppColors.accent : AppColors.border),
+        ),
         child: ListTile(
           leading: Icon(
             icon,
@@ -990,9 +871,11 @@ class _SaleListState extends State<SaleList> {
   }) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      color: isSelected
-          ? AppTheme.primaryOrange.withOpacity(0.2)
-          : Colors.white.withOpacity(0.1),
+      color: isSelected ? AppColors.badgeBg : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: isSelected ? AppColors.accent : AppColors.border),
+      ),
       child: ListTile(
         leading: Icon(
           isSelected ? Icons.check_circle : icon,
@@ -1048,8 +931,10 @@ class _SaleCardBody extends StatefulWidget {
   final NumberFormat currencyFormat;
   final DateFormat dateFormat;
   final VoidCallback? onTap;
-  final VoidCallback? onRevertDispatch; // ← ADD THIS
+  final VoidCallback? onRevertDispatch;
   final bool showRevertButton;
+  final VoidCallback? onAdvance;
+  final VoidCallback? onDelete;
 
   const _SaleCardBody({
     required this.sale,
@@ -1058,8 +943,10 @@ class _SaleCardBody extends StatefulWidget {
     required this.currencyFormat,
     required this.dateFormat,
     this.onTap,
-    this.onRevertDispatch, // ← ADD THIS
+    this.onRevertDispatch,
     this.showRevertButton = false,
+    this.onAdvance,
+    this.onDelete,
   });
 
   @override
@@ -1067,488 +954,196 @@ class _SaleCardBody extends StatefulWidget {
 }
 
 class _SaleCardBodyState extends State<_SaleCardBody> {
+  /// Items show in full up to this many lines; more collapse behind a toggle.
+  static const int _maxCollapsed = 3;
   bool _expanded = false;
+
+  String _advanceLabel(String next) {
+    switch (next) {
+      case 'Confirmed':
+        return 'Confirm';
+      case 'Dispatched':
+        return 'Dispatch';
+      case 'Delivered':
+        return 'Mark delivered';
+      default:
+        return next;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final sale = widget.sale;
     final details = sale.saleDetails;
+    final shown = _expanded || details.length <= _maxCollapsed
+        ? details
+        : details.take(_maxCollapsed).toList();
+    final amountColor = sale.status == 'Delivered' ? AppColors.text : AppColors.accentText;
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.25),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppTheme.primaryOrange.withOpacity(0.6),
-            width: 1.2,
-          ),
+    final meta = <String>[
+      if ((sale.stationName ?? widget.stationName) != null) (sale.stationName ?? widget.stationName)!,
+      widget.dateFormat.format(sale.saleDate),
+      if (sale.deliveryGuy != null && sale.deliveryGuy!.isNotEmpty && sale.deliveryGuy != 'N/A')
+        sale.deliveryGuy!,
+    ];
+
+    final hasActions = widget.showRevertButton ||
+        widget.onDelete != null ||
+        widget.onTap != null ||
+        (widget.onAdvance != null && sale.canAdvanceStage);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── HEADER: Customer name + Stage badge ───────────────────────
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.15),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(12),
-                  topRight: Radius.circular(12),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      sale.customerName.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: widget.stageColor,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      sale.status,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── BODY ──────────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.receipt_outlined,
-                        size: 14,
-                        color: Colors.white.withOpacity(0.7),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          sale.invoiceNo,
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.85),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      if (sale.customerType != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            sale.customerType!,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 14,
-                        color: Colors.white.withOpacity(0.7),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        widget.dateFormat.format(sale.saleDate),
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.85),
-                          fontSize: 13,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        'KSh ${widget.currencyFormat.format(sale.total)}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if ((sale.stationName ?? widget.stationName) != null) ...[
-                    const SizedBox(height: 5),
-                    _iconRow(
-                      Icons.warehouse,
-                      sale.stationName ?? widget.stationName!,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // ── ITEMS TOGGLE ──────────────────────────────────────────────
-            InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.07),
-                  border: Border(
-                    top: BorderSide(
-                      color: AppTheme.primaryOrange.withOpacity(0.3),
-                    ),
-                    bottom: _expanded
-                        ? BorderSide(
-                            color: AppTheme.primaryOrange.withOpacity(0.3),
-                          )
-                        : BorderSide.none,
-                  ),
-                ),
-                child: Row(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Invoice · status · amount ───────────────────────────
+                Row(
                   children: [
-                    Icon(
-                      Icons.propane_tank_outlined,
-                      size: 15,
-                      color: AppTheme.primaryOrange,
-                    ),
+                    IdPill(sale.invoiceNo),
                     const SizedBox(width: 8),
-                    Text(
-                      'Items (${details.length})',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                    SaleStatusPill(sale.status),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'KSh ${widget.currencyFormat.format(sale.total)}',
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: amountColor, fontSize: 20, fontWeight: FontWeight.w700),
                       ),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: Colors.white70,
-                      size: 20,
                     ),
                   ],
                 ),
-              ),
-            ),
-
-            // ── ITEMS TABLE ───────────────────────────────────────────────
-            if (_expanded) ...[
-              if (details.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    'No items',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
-                      fontSize: 12,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sale.customerName,
+                        style: const TextStyle(color: AppColors.text, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
                     ),
+                    if (sale.customerType != null && sale.customerType!.isNotEmpty)
+                      StatusPill(sale.customerType!, warn: false),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  meta.join(' · '),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                ),
+                if (sale.customerPhone != null && sale.customerPhone!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    sale.customerPhone!,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
-                )
-              else ...[
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-                  color: Colors.white.withOpacity(0.05),
-                  child: const Row(
+                ],
+
+                // ── Items ──────────────────────────────────────────────
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: AppColors.border),
+                  const SizedBox(height: 10),
+                  for (final d in shown) _buildDetailRow(d),
+                  if (details.length > _maxCollapsed)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(() => _expanded = !_expanded),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.accentText,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 36),
+                        ),
+                        child: Text(
+                          _expanded ? 'Show less' : 'Show all ${details.length} items',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                ],
+
+                // ── Actions ────────────────────────────────────────────
+                if (hasActions) ...[
+                  const SizedBox(height: 12),
+                  Row(
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          'Item',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      if (widget.showRevertButton) ...[
+                        GhostButton(
+                          label: 'Revert',
+                          icon: Icons.undo,
+                          foreground: AppColors.dangerText,
+                          background: AppColors.dangerBg,
+                          borderColor: AppColors.dangerBorder,
+                          onPressed: widget.onRevertDispatch,
                         ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          'Status',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        const SizedBox(width: 8),
+                      ] else if (widget.onDelete != null) ...[
+                        SquareIconButton(
+                          icon: Icons.delete_outline,
+                          tooltip: 'Delete sale',
+                          color: AppColors.danger,
+                          background: AppColors.dangerBg,
+                          borderColor: AppColors.dangerBorder,
+                          onTap: widget.onDelete,
                         ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: Text(
-                          'Qty',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 8),
+                      ],
+                      if (widget.onTap != null && sale.status == 'Draft') ...[
+                        Expanded(child: GhostButton(label: 'Edit', onPressed: widget.onTap)),
+                        const SizedBox(width: 8),
+                      ],
+                      if (widget.onAdvance != null && sale.canAdvanceStage)
+                        Expanded(
+                          child: AccentButton(
+                            label: _advanceLabel(sale.nextStatus),
+                            onPressed: widget.onAdvance,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          'Price',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          'Amount',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
+                        )
+                      else
+                        const Spacer(),
                     ],
                   ),
-                ),
-                ...details.map(_buildDetailRow),
-              ],
-            ],
-
-            // ── FOOTER: Phone (left) + Delivery Guy (right) ──────────────
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                14,
-                9,
-                14,
-                9,
-              ), // ← Keep original padding
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.04),
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(12),
-                  bottomRight: Radius.circular(12),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: AppTheme.primaryOrange.withOpacity(0.3),
-                  ),
-                ),
-              ),
-              child: Row(
-                mainAxisSize:
-                    MainAxisSize.min, // ← ADD THIS to reduce row width
-                children: [
-                  // ── Phone — left side ────────────────────────────────────────────
-                  if (sale.customerPhone != null &&
-                      sale.customerPhone!.isNotEmpty) ...[
-                    Icon(
-                      Icons.phone_outlined,
-                      size: 14,
-                      color: Colors.white.withOpacity(0.6),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      sale.customerPhone!,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.75),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-
-                  // ── Spacer to push everything else to the right ─────────────────
-                  const Spacer(),
-
-                  // ── Delivery Guy — right side ───────────────────────────────────
-                  if (sale.deliveryGuy != null &&
-                      sale.deliveryGuy!.isNotEmpty &&
-                      sale.deliveryGuy != 'N/A') ...[
-                    Icon(
-                      Icons.delivery_dining,
-                      size: 14,
-                      color: Colors.white.withOpacity(0.6),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      sale.deliveryGuy!,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.75),
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-
-                  // ── Revert Dispatch Button (Admin only, Dispatched sales only) ──
-                  if (widget.showRevertButton) ...[
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: widget.onRevertDispatch,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: Colors.orange.withOpacity(0.5),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.undo, color: Colors.orange, size: 14),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Revert',
-                              style: TextStyle(
-                                color: Colors.orange,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _iconRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: Colors.white.withOpacity(0.7)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ],
     );
   }
 
   Widget _buildDetailRow(SaleDetailDto d) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withOpacity(0.06)),
-        ),
-      ),
+    final status = d.cylStatus.isNotEmpty && d.cylStatus != 'N/A' ? ' ${d.cylStatus}' : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
           Expanded(
-            flex: 3,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryOrange,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(
-                d.lubName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            child: Text(
+              '${d.lubName}$status × ${d.quantity}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textSoft, fontSize: 13),
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 2,
-            child: Text(
-              d.cylStatus,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 12,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              d.quantity.toString(),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              'KSh ${_fmt(d.price)}',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 12,
-              ),
-              textAlign: TextAlign.right,
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              'KSh ${_fmt(d.amount)}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.right,
-            ),
+          const SizedBox(width: 8),
+          Text(
+            _fmt(d.amount),
+            style: const TextStyle(color: AppColors.text, fontSize: 13),
           ),
         ],
       ),

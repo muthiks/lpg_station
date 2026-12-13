@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:lpg_station/models/cylinder_return.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/confirm_box.dart';
+import 'package:lpg_station/widget/night_ui.dart';
+import 'package:lpg_station/widget/progress_row.dart';
 
+/// One customer return: number, status, customer, cylinders by size,
+/// scanned / untagged counts and the actions this role may take.
+/// Swiping still works (right = next status, left = delete) and the same
+/// actions are on buttons.
 class ReturnCard extends StatelessWidget {
   final CylinderReturn cylinderReturn;
 
   /// Tap to open in edit mode. null = tapping does nothing.
   final VoidCallback? onTap;
 
-  /// Called after swipe-left confirmed. null = swipe left disabled.
+  /// Called after delete is confirmed. null = no delete.
   final VoidCallback? onDelete;
 
-  /// Called after swipe-right confirmed. null = swipe right disabled.
+  /// Called after the next status is confirmed. null = no advance.
   final VoidCallback? onAdvanceStatus;
 
-  /// Whether the swipe-left (delete) action is shown.
+  /// Whether delete (swipe left / button) is offered.
   final bool canDelete;
 
-  /// Whether the swipe-right (advance status) action is shown.
+  /// Whether advance (swipe right / button) is offered.
   final bool canAdvance;
 
   const ReturnCard({
@@ -30,64 +38,46 @@ class ReturnCard extends StatelessWidget {
     this.onAdvanceStatus,
   });
 
-  // ── Status styling ────────────────────────────────────────────────────────
-  Color get _statusColor {
-    switch (cylinderReturn.status) {
-      case 'New':
-        return Colors.blue;
-      case 'Received':
-        return Colors.orange;
-      case 'Approved':
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  IconData get _statusIcon {
-    switch (cylinderReturn.status) {
-      case 'New':
-        return Icons.fiber_new;
-      case 'Received':
-        return Icons.move_to_inbox;
-      case 'Approved':
-        return Icons.check_circle;
-      default:
-        return Icons.help_outline;
-    }
-  }
-
-  Color get _nextStatusColor {
+  String get _advanceLabel {
     switch (cylinderReturn.nextStatus) {
       case 'Received':
-        return Colors.orange;
+        return 'Receive';
       case 'Approved':
-        return Colors.green;
+        return 'Approve';
       default:
-        return Colors.grey;
+        return cylinderReturn.nextStatus ?? '';
     }
   }
 
-  IconData get _nextStatusIcon {
-    switch (cylinderReturn.nextStatus) {
-      case 'Received':
-        return Icons.move_to_inbox;
-      case 'Approved':
-        return Icons.check_circle;
-      default:
-        return Icons.arrow_forward;
-    }
+  int get _totalTagged => cylinderReturn.cylinders.fold(0, (s, c) => s + c.taggedCount);
+  int get _totalUntagged => cylinderReturn.cylinders.fold(0, (s, c) => s + c.untaggedCount);
+
+  String _formatDate(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    if (day == today) return 'Today ${DateFormat('HH:mm').format(d)}';
+    return DateFormat('EEE d MMM').format(d);
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
+  int get _daysOld {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day)
+        .difference(DateTime(cylinderReturn.returnDate.year, cylinderReturn.returnDate.month, cylinderReturn.returnDate.day))
+        .inDays;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final advance = canAdvance && onAdvanceStatus != null;
+    final delete = canDelete && onDelete != null;
+
     final DismissDirection direction;
-    if (canAdvance && canDelete) {
+    if (advance && delete) {
       direction = DismissDirection.horizontal;
-    } else if (canAdvance) {
+    } else if (advance) {
       direction = DismissDirection.startToEnd;
-    } else if (canDelete) {
+    } else if (delete) {
       direction = DismissDirection.endToStart;
     } else {
       direction = DismissDirection.none;
@@ -110,244 +100,127 @@ class ReturnCard extends StatelessWidget {
           onDelete?.call();
         }
       },
-      // ── Swipe RIGHT background (advance) ─────────────────────────────────
-      background: canAdvance
-          ? Container(
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.only(left: 20),
-              decoration: BoxDecoration(
-                color: _nextStatusColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_nextStatusIcon, color: Colors.white, size: 28),
-                  const SizedBox(height: 4),
-                  Text(
-                    cylinderReturn.nextStatus ?? '',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(),
-      // ── Swipe LEFT background (delete) ───────────────────────────────────
-      secondaryBackground: canDelete
-          ? Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 20),
-              decoration: BoxDecoration(
-                color: Colors.red.shade700,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.delete, color: Colors.white, size: 28),
-                  SizedBox(height: 4),
-                  Text(
-                    'Delete',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : const SizedBox.shrink(),
-
-      // ── Card ─────────────────────────────────────────────────────────────
-      child: GestureDetector(
-        onTap: onTap,
-        child: Card(
-          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          elevation: 3,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppTheme.primaryBlue.withOpacity(0.1),
-                  AppTheme.primaryOrange.withOpacity(0.05),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Header ──────────────────────────────────────────────
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cylinderReturn.customerName,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.warehouse,
-                                  size: 12,
-                                  color: Colors.white.withOpacity(0.6),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  cylinderReturn.stationName,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white.withOpacity(0.75),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _formatDate(cylinderReturn.returnDate),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white.withOpacity(0.55),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Status badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _statusColor.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: _statusColor.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_statusIcon, size: 12, color: _statusColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              cylinderReturn.status,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _statusColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-                  Divider(color: Colors.white.withOpacity(0.12), height: 1),
-                  const SizedBox(height: 10),
-
-                  // ── Cylinder badges ──────────────────────────────────────
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: cylinderReturn.cylinders
-                        .map(_buildCylinderBadge)
-                        .toList(),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // ── Summary totals ───────────────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.07),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _summaryItem(
-                          'Tagged',
-                          _totalTagged,
-                          Icons.qr_code_scanner,
-                          Colors.green,
-                        ),
-                        Container(
-                          width: 1,
-                          height: 26,
-                          color: Colors.white.withOpacity(0.2),
-                        ),
-                        _summaryItem(
-                          'Untagged',
-                          _totalUntagged,
-                          Icons.propane_tank,
-                          Colors.orange,
-                        ),
-                        Container(
-                          width: 1,
-                          height: 26,
-                          color: Colors.white.withOpacity(0.2),
-                        ),
-                        _summaryItem(
-                          'Total',
-                          _totalCount,
-                          Icons.inventory_2,
-                          Colors.blue,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // ── Swipe hints ──────────────────────────────────────────
-                  if (canAdvance || canDelete || onTap != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (canAdvance)
-                          _swipeHint(
-                            Icons.swipe_right,
-                            '→ ${cylinderReturn.nextStatus}',
-                            _nextStatusColor,
-                          ),
-                        if (onTap != null)
-                          _swipeHint(
-                            Icons.touch_app,
-                            'Tap to edit',
-                            Colors.white54,
-                          ),
-                        if (canDelete)
-                          _swipeHint(Icons.swipe_left, '← Delete', Colors.red),
-                      ],
+      background: _swipeBg(
+        color: AppColors.successBorder,
+        icon: Icons.move_to_inbox,
+        label: cylinderReturn.nextStatus ?? '',
+        alignLeft: true,
+      ),
+      secondaryBackground: _swipeBg(
+        color: AppColors.deleteButton,
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        alignLeft: false,
+      ),
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    IdPill('RET-${cylinderReturn.returnId}'),
+                    const SizedBox(width: 8),
+                    if (cylinderReturn.status == 'New' && _daysOld >= 2)
+                      StatusPill('$_daysOld days old')
+                    else
+                      SaleStatusPill(cylinderReturn.status),
+                    const Spacer(),
+                    Text(
+                      _formatDate(cylinderReturn.returnDate),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  cylinderReturn.customerName,
+                  style: const TextStyle(color: AppColors.text, fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                if (cylinderReturn.stationName.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    cylinderReturn.stationName,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
                 ],
-              ),
+                if (cylinderReturn.cylinders.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: cylinderReturn.cylinders
+                        .map(
+                          (c) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: AppTheme.card(color: AppColors.raised, borderColor: AppColors.borderStrong, radius: 10),
+                            child: Text(
+                              '${c.lubName} × ${c.totalCount}',
+                              style: const TextStyle(color: AppColors.text, fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (_totalTagged > 0) ...[
+                        const Icon(Icons.qr_code_scanner, size: 14, color: AppColors.success),
+                        const SizedBox(width: 5),
+                        Text('$_totalTagged scanned', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                        const SizedBox(width: 14),
+                      ],
+                      if (_totalUntagged > 0)
+                        Text('$_totalUntagged untagged', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    ],
+                  ),
+                ],
+                if (advance || delete || onTap != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (delete) ...[
+                        SquareIconButton(
+                          icon: Icons.delete_outline,
+                          tooltip: 'Delete return',
+                          color: AppColors.danger,
+                          background: AppColors.dangerBg,
+                          borderColor: AppColors.dangerBorder,
+                          onTap: () async {
+                            if (await _confirmDelete(context)) onDelete?.call();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (onTap != null) ...[
+                        Expanded(child: GhostButton(label: 'Edit', onPressed: onTap)),
+                        const SizedBox(width: 8),
+                      ],
+                      if (advance)
+                        Expanded(
+                          child: AccentButton(
+                            label: _advanceLabel,
+                            onPressed: () async {
+                              if (await _confirmAdvance(context)) onAdvanceStatus?.call();
+                            },
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -355,163 +228,35 @@ class ReturnCard extends StatelessWidget {
     );
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
-  int get _totalTagged =>
-      cylinderReturn.cylinders.fold(0, (s, c) => s + c.taggedCount);
-  int get _totalUntagged =>
-      cylinderReturn.cylinders.fold(0, (s, c) => s + c.untaggedCount);
-  int get _totalCount =>
-      cylinderReturn.cylinders.fold(0, (s, c) => s + c.totalCount);
-
-  String _formatDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
-
-  Widget _buildCylinderBadge(ReturnCylinderInfo c) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: AppTheme.primaryBlue,
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          c.lubName,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (c.taggedCount > 0) ...[
-              Icon(
-                Icons.qr_code_scanner,
-                size: 11,
-                color: Colors.green.shade300,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                '${c.taggedCount}',
-                style: TextStyle(fontSize: 11, color: Colors.green.shade300),
-              ),
-            ],
-            if (c.taggedCount > 0 && c.untaggedCount > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Text(
-                  '|',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.white.withOpacity(0.35),
-                  ),
-                ),
-              ),
-            if (c.untaggedCount > 0) ...[
-              Icon(Icons.propane_tank, size: 11, color: Colors.orange.shade300),
-              const SizedBox(width: 3),
-              Text(
-                '${c.untaggedCount}',
-                style: TextStyle(fontSize: 11, color: Colors.orange.shade300),
-              ),
-            ],
-          ],
-        ),
-      ],
-    ),
-  );
-
-  Widget _summaryItem(String label, int count, IconData icon, Color color) =>
-      Column(
+  Widget _swipeBg({required Color color, required IconData icon, required String label, required bool alignLeft}) {
+    return Container(
+      alignment: alignLeft ? Alignment.centerLeft : Alignment.centerRight,
+      padding: EdgeInsets.only(left: alignLeft ? 20 : 0, right: alignLeft ? 0 : 20),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(height: 3),
-          Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.white.withOpacity(0.55),
-            ),
-          ),
+          Icon(icon, color: Colors.white, size: 28),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
         ],
+      ),
+    );
+  }
+
+  Future<bool> _confirmAdvance(BuildContext context) => showConfirmBox(
+        context,
+        title: 'Mark as ${cylinderReturn.nextStatus}?',
+        message: 'RET-${cylinderReturn.returnId} · ${cylinderReturn.customerName} moves to ${cylinderReturn.nextStatus}.',
+        confirmLabel: _advanceLabel,
+        icon: Icons.move_to_inbox,
       );
 
-  Widget _swipeHint(IconData icon, String label, Color color) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 12, color: color.withOpacity(0.65)),
-      const SizedBox(width: 3),
-      Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          color: color.withOpacity(0.65),
-          fontStyle: FontStyle.italic,
-        ),
-      ),
-    ],
-  );
-
-  Future<bool> _confirmAdvance(BuildContext context) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Text('Mark as ${cylinderReturn.nextStatus}?'),
-          content: Text(
-            'Move "${cylinderReturn.customerName}" return to '
-            '${cylinderReturn.nextStatus}?',
-            style: const TextStyle(color: Colors.black87),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(cylinderReturn.nextStatus ?? ''),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<bool> _confirmDelete(BuildContext context) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Delete Return?'),
-          content: Text(
-            'Delete the return for "${cylinderReturn.customerName}"? '
-            'This cannot be undone.',
-            style: const TextStyle(color: Colors.black87),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text(
-                'Delete',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _confirmDelete(BuildContext context) => showConfirmBox(
+        context,
+        title: 'Delete return?',
+        message: 'Delete the return for ${cylinderReturn.customerName}? This cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
 }

@@ -2,10 +2,13 @@
 
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:intl/intl.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/confirm_box.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/widget/dispatch_sheet.dart';
 
 class DeliveryList extends StatefulWidget {
@@ -59,34 +62,15 @@ class _DeliveryListState extends State<DeliveryList> {
   Future<void> _confirmAdvanceStage(SaleDto sale) async {
     if (!sale.canAdvanceStage) return;
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(
-          'Move to ${sale.nextStatus}?',
-          style: const TextStyle(color: Colors.black, fontSize: 17),
-        ),
-        content: Text(
-          'Update ${sale.invoiceNo} from "${sale.status}" to "${sale.nextStatus}"?',
-          style: const TextStyle(color: Colors.black),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _stageColor(sale.nextStatus),
-            ),
-            child: Text(
-              'Move to ${sale.nextStatus}',
-              style: const TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+    final delivering = sale.nextStatus == 'Delivered';
+    final ok = await showConfirmBox(
+      context,
+      title: delivering ? 'Mark as delivered?' : 'Dispatch this sale?',
+      message: delivering
+          ? '${sale.invoiceNo} · ${sale.customerName}. Collect KSh ${_currencyFormat.format(sale.total)}.'
+          : '${sale.invoiceNo} · ${sale.customerName}. You will scan the cylinders next.',
+      confirmLabel: delivering ? 'Delivered' : 'Dispatch',
+      icon: _stageIcon(sale.nextStatus),
     );
 
     if (ok != true) return;
@@ -114,7 +98,7 @@ class _DeliveryListState extends State<DeliveryList> {
       await ApiService.updateSaleStatus(sale.lpgSaleID, sale.nextStatus);
       // Remove immediately from list — delivered sales don't belong here
       setState(() => _sales.removeWhere((s) => s.lpgSaleID == sale.lpgSaleID));
-      _showSnack('Marked as Delivered ✓');
+      _showSnack('${sale.invoiceNo} delivered');
     } catch (e) {
       _showSnack('Failed: $e', isError: true);
     }
@@ -122,26 +106,11 @@ class _DeliveryListState extends State<DeliveryList> {
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(
         content: Text(msg),
         backgroundColor: isError ? Colors.red : Colors.green,
       ),
     );
-  }
-
-  Color _stageColor(String status) {
-    switch (status) {
-      case 'Draft':
-        return const Color(0xFF2196F3);
-      case 'Confirmed':
-        return const Color(0xFF4CAF50);
-      case 'Dispatched':
-        return const Color(0xFF9C27B0);
-      case 'Delivered':
-        return const Color(0xFF4CAF50);
-      default:
-        return Colors.grey;
-    }
   }
 
   IconData _stageIcon(String status) {
@@ -163,661 +132,222 @@ class _DeliveryListState extends State<DeliveryList> {
 
   @override
   Widget build(BuildContext context) {
+    final toLoad = _sales.where((s) => s.status == 'Confirmed').length;
+    final onRoad = _sales.where((s) => s.status == 'Dispatched').length;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildHeading(),
+        ScreenHeader(
+          title: 'My deliveries',
+          subtitle: _isLoadingSales
+              ? 'Loading…'
+              : '${_sales.length} open ${_sales.length == 1 ? 'delivery' : 'deliveries'}',
+          actions: const [NotificationBell()],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Container(
+            decoration: AppTheme.card(radius: 16),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _stat(_isLoadingSales ? '–' : '$toLoad', 'To load', AppColors.info, divider: true),
+                  _stat(_isLoadingSales ? '–' : '$onRoad', 'On the road', AppColors.accentText),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Expanded(child: _buildContent()),
       ],
     );
   }
 
-  Widget _buildHeading() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.2),
-        border: Border(
-          bottom: BorderSide(
-            color: AppTheme.primaryOrange.withOpacity(0.4),
-            width: 1.2,
-          ),
+  Widget _stat(String value, String label, Color color, {bool divider = false}) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          border: divider ? const Border(right: BorderSide(color: AppColors.border)) : null,
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryOrange.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.local_shipping,
-              color: AppTheme.primaryOrange,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Delivery List',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.3,
-                ),
-              ),
-              Text(
-                _isLoadingSales
-                    ? 'Loading...'
-                    : '${_sales.length} pending ${_sales.length == 1 ? 'delivery' : 'deliveries'}',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.55),
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          // Refresh button
-          IconButton(
-            onPressed: _isLoadingSales ? null : _loadSales,
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: _isLoadingSales
-                  ? Colors.white24
-                  : Colors.white.withOpacity(0.7),
-            ),
-            tooltip: 'Refresh',
-          ),
-        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildContent() {
-    if (_isLoadingSales) {
-      return Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
-      );
+    if (_isLoadingSales && _sales.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
 
     if (_errorMessage != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadSales,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_sales.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.local_shipping_outlined,
-              size: 64,
-              color: Colors.white.withOpacity(0.3),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No deliveries assigned',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: 'Could not load deliveries',
+        message: _errorMessage,
+        action: AccentButton(label: 'Try again', onPressed: _loadSales),
       );
     }
 
     return RefreshIndicator(
       onRefresh: _loadSales,
-      color: AppTheme.primaryBlue,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        itemCount: _sales.length,
-        itemBuilder: (_, i) => _buildSwipeableCard(_sales[i]),
-      ),
-    );
-  }
-
-  Widget _buildSwipeableCard(SaleDto sale) {
-    return Dismissible(
-      key: Key('delivery_${sale.lpgSaleID}'),
-      // Swipe right → advance stage (Confirmed → Dispatched, Dispatched → Delivered)
-      background: Container(
-        alignment: Alignment.centerLeft,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.only(left: 20),
-        decoration: BoxDecoration(
-          color: _stageColor(sale.nextStatus),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(_stageIcon(sale.nextStatus), color: Colors.white, size: 28),
-            const SizedBox(height: 4),
-            Text(
-              sale.nextStatus,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+      color: AppColors.accent,
+      backgroundColor: AppColors.surface,
+      child: _sales.isEmpty
+          ? ListView(
+              children: const [
+                SizedBox(height: 60),
+                EmptyState(
+                  icon: Icons.local_shipping_outlined,
+                  title: 'No deliveries assigned',
+                  message: 'Pull down to check again.',
+                ),
+              ],
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: _sales.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, i) => _DeliveryCard(
+                sale: _sales[i],
+                currencyFormat: _currencyFormat,
+                onAdvance: () => _confirmAdvanceStage(_sales[i]),
               ),
             ),
-          ],
-        ),
-      ),
-      // No delete action — secondary background is intentionally hidden
-      secondaryBackground: Container(
-        alignment: Alignment.centerRight,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-      direction: DismissDirection.startToEnd, // only right-swipe allowed
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          if (!sale.canAdvanceStage) {
-            _showSnack('Cannot advance this sale', isError: true);
-            return false;
-          }
-          await _confirmAdvanceStage(sale);
-        }
-        return false; // never auto-dismiss; we handle list refresh manually
-      },
-      child: _DeliveryCardBody(
-        sale: sale,
-        stageColor: _stageColor(sale.status),
-        currencyFormat: _currencyFormat,
-        dateFormat: _dateFormat,
-      ),
     );
   }
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  Delivery Card Body  (read-only, no edit tap)
+//  Delivery card (read-only details + swipe slider to advance)
 // ══════════════════════════════════════════════════════════════════════════
 
-class _DeliveryCardBody extends StatefulWidget {
+class _DeliveryCard extends StatelessWidget {
   final SaleDto sale;
-  final Color stageColor;
   final NumberFormat currencyFormat;
-  final DateFormat dateFormat;
+  final Future<void> Function() onAdvance;
 
-  const _DeliveryCardBody({
+  const _DeliveryCard({
     required this.sale,
-    required this.stageColor,
     required this.currencyFormat,
-    required this.dateFormat,
+    required this.onAdvance,
   });
 
   @override
-  State<_DeliveryCardBody> createState() => _DeliveryCardBodyState();
-}
-
-class _DeliveryCardBodyState extends State<_DeliveryCardBody> {
-  bool _expanded = false;
-
-  @override
   Widget build(BuildContext context) {
-    final sale = widget.sale;
     final details = sale.saleDetails;
+    final time = sale.dateDispatched ?? sale.saleDate;
+    final dispatched = sale.status == 'Dispatched';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.25),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppTheme.primaryOrange.withOpacity(0.6),
-          width: 1.2,
-        ),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: AppTheme.card(),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── HEADER ────────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.15),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(12),
-                topRight: Radius.circular(12),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    sale.customerName.toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: widget.stageColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    sale.status,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── BODY ──────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.receipt_outlined,
-                      size: 14,
-                      color: Colors.white.withOpacity(0.7),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        sale.invoiceNo,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.85),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    if (sale.customerType != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          sale.customerType!,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 14,
-                      color: Colors.white.withOpacity(0.7),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      widget.dateFormat.format(sale.saleDate),
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.85),
-                        fontSize: 13,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'KSh ${widget.currencyFormat.format(sale.total)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                if (sale.stationName != null) ...[
-                  const SizedBox(height: 5),
-                  _iconRow(Icons.warehouse, sale.stationName!),
-                ],
-              ],
-            ),
-          ),
-
-          // ── ITEMS TOGGLE ──────────────────────────────────────────────
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.07),
-                border: Border(
-                  top: BorderSide(
-                    color: AppTheme.primaryOrange.withOpacity(0.3),
-                  ),
-                  bottom: _expanded
-                      ? BorderSide(
-                          color: AppTheme.primaryOrange.withOpacity(0.3),
-                        )
-                      : BorderSide.none,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.propane_tank_outlined,
-                    size: 15,
-                    color: AppTheme.primaryOrange,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Items (${details.length})',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: Colors.white70,
-                    size: 20,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── ITEMS TABLE ───────────────────────────────────────────────
-          if (_expanded) ...[
-            if (details.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(14),
+          Row(
+            children: [
+              SaleStatusPill(sale.status),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  'No items',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 12,
-                  ),
-                ),
-              )
-            else ...[
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-                color: Colors.white.withOpacity(0.05),
-                child: const Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Item',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'Status',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 1,
-                      child: Text(
-                        'Qty',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Price',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.right,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Amount',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.right,
-                      ),
-                    ),
-                  ],
+                  '${sale.invoiceNo} · ${DateFormat('HH:mm').format(time)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               ),
-              ...details.map(_buildDetailRow),
+              if (!dispatched)
+                Text(
+                  currencyFormat.format(sale.total),
+                  style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w700),
+                ),
             ],
-          ],
-
-          // ── FOOTER ────────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.04),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(12),
-                bottomRight: Radius.circular(12),
-              ),
-              border: Border(
-                top: BorderSide(color: AppTheme.primaryOrange.withOpacity(0.3)),
-              ),
-            ),
-            child: Row(
+          ),
+          const SizedBox(height: 8),
+          Text(
+            sale.customerName,
+            style: const TextStyle(color: AppColors.text, fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          if (sale.customerPhone != null && sale.customerPhone!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Row(
               children: [
-                if (sale.customerPhone != null &&
-                    sale.customerPhone!.isNotEmpty) ...[
-                  Icon(
-                    Icons.phone_outlined,
-                    size: 14,
-                    color: Colors.white.withOpacity(0.6),
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      sale.customerPhone!,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.75),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ] else
-                  const Expanded(child: SizedBox()),
-                // Swipe hint
-                Row(
-                  children: [
-                    Icon(
-                      Icons.swipe_right_outlined,
-                      size: 14,
-                      color: Colors.white.withOpacity(0.4),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Swipe to dispatch',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.4),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                const Icon(Icons.phone_outlined, size: 14, color: AppColors.success),
+                const SizedBox(width: 6),
+                SelectableText(
+                  sale.customerPhone!,
+                  style: const TextStyle(color: AppColors.textSoft, fontSize: 13),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _iconRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: Colors.white.withOpacity(0.7)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDetailRow(SaleDetailDto d) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withOpacity(0.06)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          ],
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
-                color: AppTheme.primaryOrange,
-                borderRadius: BorderRadius.circular(5),
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                d.lubName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                children: [
+                  for (final d in details)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${d.lubName}${d.cylStatus.isNotEmpty && d.cylStatus != 'N/A' ? ' ${d.cylStatus}' : ''} × ${d.quantity}',
+                              style: const TextStyle(color: AppColors.textSoft, fontSize: 13),
+                            ),
+                          ),
+                          Text(
+                            currencyFormat.format(d.amount),
+                            style: const TextStyle(color: AppColors.text, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(height: 1, color: AppColors.border),
+                  ),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Collect',
+                          style: TextStyle(color: AppColors.text, fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        'KSh ${currencyFormat.format(sale.total)}',
+                        style: const TextStyle(color: AppColors.accentText, fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 2,
-            child: Text(
-              d.cylStatus,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 12,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Text(
-              d.quantity.toString(),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              'KSh ${_fmt(d.price)}',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 12,
-              ),
-              textAlign: TextAlign.right,
-            ),
-          ),
-          Expanded(
-            flex: 3,
-            child: Text(
-              'KSh ${_fmt(d.amount)}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-              textAlign: TextAlign.right,
-            ),
-          ),
+          ],
+          if (sale.canAdvanceStage) ...[
+            const SizedBox(height: 12),
+            dispatched
+                ? SwipeToConfirm(label: 'Swipe to mark delivered', onConfirmed: onAdvance)
+                : SwipeToConfirm.accent(label: 'Swipe to dispatch', onConfirmed: onAdvance),
+          ],
         ],
       ),
     );
   }
-
-  String _fmt(double v) => NumberFormat('#,##0', 'en_US').format(v);
 }

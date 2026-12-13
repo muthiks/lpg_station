@@ -1,9 +1,11 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:lpg_station/models/cylinder_return.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/widget/return_card.dart';
 
 class ReturnsList extends StatefulWidget {
@@ -118,7 +120,7 @@ class _ReturnsListState extends State<ReturnsList>
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          appSnackBar(
             content: Text('Return marked as $next'),
             backgroundColor: Colors.green,
           ),
@@ -127,7 +129,7 @@ class _ReturnsListState extends State<ReturnsList>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          appSnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
             backgroundColor: Colors.red,
           ),
@@ -142,7 +144,7 @@ class _ReturnsListState extends State<ReturnsList>
       setState(() => _returns.removeWhere((x) => x.returnId == r.returnId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          appSnackBar(
             content: Text('Return deleted'),
             backgroundColor: Colors.green,
           ),
@@ -151,7 +153,7 @@ class _ReturnsListState extends State<ReturnsList>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          appSnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
             backgroundColor: Colors.red,
           ),
@@ -166,129 +168,90 @@ class _ReturnsListState extends State<ReturnsList>
 
   @override
   Widget build(BuildContext context) {
-    if (_isDriver) return _buildDriverView();
-    return _buildManagerAdminView();
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // DRIVER VIEW  — plain list of own New returns, no tabs, no dropdowns
-  // ─────────────────────────────────────────────────────────────────────
-  Widget _buildDriverView() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header
-        _sectionHeader(
-          title: 'Cylinder Returns',
-          onAdd: widget.onNavigateToAdd,
+        ScreenHeader(
+          title: 'Returns',
+          subtitle: 'Empties coming back from customers',
+          actions: [
+            AccentButton(label: 'New', icon: Icons.add, onPressed: widget.onNavigateToAdd),
+          ],
         ),
-        Expanded(
-          child: _isLoadingReturns
-              ? const Center(child: CircularProgressIndicator())
-              : _errorMessage != null
-              ? _errorView()
-              : _buildList(
-                  returns: _myNewReturns,
-                  emptyMessage: 'No pending returns',
-                  // Driver: swipe left = delete, tap = edit, no swipe right
-                  cardBuilder: (r) => ReturnCard(
-                    cylinderReturn: r,
-                    onTap: () => widget.onNavigateToEdit?.call(r),
-                    onDelete: () => _deleteReturn(r),
-                    canDelete: true,
-                    canAdvance: false,
-                  ),
-                ),
-        ),
+        const SizedBox(height: 14),
+        if (!_isDriver)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: SegmentedTabs(
+              labels: const ['New', 'Received'],
+              badges: [_allNewReturns.length, null],
+              selected: _tabController.index,
+              onChanged: (i) => _tabController.animateTo(i),
+            ),
+          ),
+        Expanded(child: _isDriver ? _buildDriverView() : _buildManagerAdminView()),
       ],
     );
   }
 
+  Widget _body(List<CylinderReturn> list, String empty, Widget Function(CylinderReturn) card) {
+    if (_isLoadingReturns && _returns.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
+    }
+    if (_errorMessage != null) return _errorView();
+    return _buildList(returns: list, emptyMessage: empty, cardBuilder: card);
+  }
+
   // ─────────────────────────────────────────────────────────────────────
-  // MANAGER / ADMIN VIEW  — 2 tabs: New | Received
+  // DRIVER VIEW  — plain list of own New returns
+  // ─────────────────────────────────────────────────────────────────────
+  Widget _buildDriverView() {
+    // Driver: delete or tap to edit, no advance
+    return _body(
+      _myNewReturns,
+      'No pending returns',
+      (r) => ReturnCard(
+        cylinderReturn: r,
+        onTap: () => widget.onNavigateToEdit?.call(r),
+        onDelete: () => _deleteReturn(r),
+        canDelete: true,
+        canAdvance: false,
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // MANAGER / ADMIN VIEW  — New | Received
   // ─────────────────────────────────────────────────────────────────────
   Widget _buildManagerAdminView() {
-    final newList = _allNewReturns;
-    final receivedList = _receivedReturns;
-
-    return Column(
+    return TabBarView(
+      controller: _tabController,
       children: [
-        // Tab bar
-        TabBar(
-          controller: _tabController,
-          indicatorColor: AppTheme.primaryOrange,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white54,
-          tabs: [
-            _tabWithCount('New', newList.length),
-            _tabWithCount('Received', receivedList.length),
-          ],
+        _body(
+          _allNewReturns,
+          'No new returns',
+          (r) => ReturnCard(
+            cylinderReturn: r,
+            // Admin can tap to edit New returns
+            onTap: _isAdmin ? () => widget.onNavigateToEdit?.call(r) : null,
+            onDelete: () => _deleteReturn(r),
+            onAdvanceStatus: () => _advanceStatus(r),
+            canDelete: true,
+            // Manager/Admin can move New → Received
+            canAdvance: r.nextStatus != null,
+          ),
         ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              // ── New tab ───────────────────────────────────────────────
-              Column(
-                children: [
-                  _sectionHeader(
-                    title: 'New Returns',
-                    onAdd: widget.onNavigateToAdd,
-                  ),
-                  Expanded(
-                    child: _isLoadingReturns
-                        ? const Center(child: CircularProgressIndicator())
-                        : _errorMessage != null
-                        ? _errorView()
-                        : _buildList(
-                            returns: newList,
-                            emptyMessage: 'No new returns',
-                            cardBuilder: (r) => ReturnCard(
-                              cylinderReturn: r,
-                              // Admin can tap to edit New returns
-                              onTap: _isAdmin
-                                  ? () => widget.onNavigateToEdit?.call(r)
-                                  : null,
-                              onDelete: () => _deleteReturn(r),
-                              onAdvanceStatus: () => _advanceStatus(r),
-                              canDelete: true,
-                              // Manager/Admin can swipe right → Received
-                              canAdvance: r.nextStatus != null,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-
-              // ── Received tab ──────────────────────────────────────────
-              Column(
-                children: [
-                  _sectionHeader(title: 'Received Returns'),
-                  Expanded(
-                    child: _isLoadingReturns
-                        ? const Center(child: CircularProgressIndicator())
-                        : _errorMessage != null
-                        ? _errorView()
-                        : _buildList(
-                            returns: receivedList,
-                            emptyMessage: 'No received returns',
-                            cardBuilder: (r) => ReturnCard(
-                              cylinderReturn: r,
-                              onTap: null, // no edit once received
-                              onDelete: _isAdmin
-                                  ? () => _deleteReturn(r)
-                                  : null,
-                              onAdvanceStatus: _isAdmin
-                                  ? () => _advanceStatus(r)
-                                  : null,
-                              canDelete: _isAdmin,
-                              // Only admin can approve (Received → Approved)
-                              canAdvance: _isAdmin && r.nextStatus != null,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ],
+        _body(
+          _receivedReturns,
+          'No received returns',
+          (r) => ReturnCard(
+            cylinderReturn: r,
+            onTap: null, // no edit once received
+            onDelete: _isAdmin ? () => _deleteReturn(r) : null,
+            onAdvanceStatus: _isAdmin ? () => _advanceStatus(r) : null,
+            canDelete: _isAdmin,
+            // Only admin can approve (Received → Approved)
+            canAdvance: _isAdmin && r.nextStatus != null,
           ),
         ),
       ],
@@ -302,131 +265,30 @@ class _ReturnsListState extends State<ReturnsList>
     required String emptyMessage,
     required Widget Function(CylinderReturn) cardBuilder,
   }) {
-    if (returns.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.assignment_return,
-              size: 64,
-              color: Colors.white.withOpacity(0.2),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              emptyMessage,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     return RefreshIndicator(
       onRefresh: _loadReturns,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        separatorBuilder: (_, __) =>
-            Divider(color: Colors.white.withOpacity(0.08), height: 1),
-        itemCount: returns.length,
-        itemBuilder: (_, i) => cardBuilder(returns[i]),
-      ),
+      color: AppColors.accent,
+      backgroundColor: AppColors.surface,
+      child: returns.isEmpty
+          ? ListView(
+              children: [
+                const SizedBox(height: 60),
+                EmptyState(icon: Icons.assignment_return_outlined, title: emptyMessage),
+              ],
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemCount: returns.length,
+              itemBuilder: (_, i) => cardBuilder(returns[i]),
+            ),
     );
   }
 
-  // ═══════════════════════════ WIDGETS ═════════════════════════════════
-
-  Widget _sectionHeader({required String title, VoidCallback? onAdd}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          if (onAdd != null)
-            TextButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add_circle, color: Colors.white, size: 20),
-              label: const Text(
-                'Add',
-                style: TextStyle(color: Colors.white, fontSize: 13),
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: AppTheme.primaryOrange.withOpacity(0.25),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabWithCount(String label, int count) => Tab(
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(label),
-        if (count > 0) ...[
-          const SizedBox(width: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryOrange,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '$count',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
-
-  Widget _errorView() => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Text(
-            _errorMessage!,
-            style: const TextStyle(color: Colors.white70),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: _loadReturns,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.primaryBlue,
-          ),
-          child: const Text('Retry'),
-        ),
-      ],
-    ),
+  Widget _errorView() => EmptyState(
+    icon: Icons.cloud_off,
+    title: 'Could not load returns',
+    message: _errorMessage,
+    action: AccentButton(label: 'Try again', onPressed: _loadReturns),
   );
 }

@@ -11,6 +11,7 @@ class AuthService {
   String? _userId;
   Timer? _authTimer;
   String? _userRole;
+  String? _userName; // the name typed at sign-in, shown on Home and Profile
 
   // ------------------------
   // API
@@ -32,6 +33,7 @@ class AuthService {
   bool get isAuth => _token != null;
   String? get userId => _userId;
   String? get userRole => _userRole;
+  String? get userName => _userName;
 
   String? get token {
     if (_expiryDate != null &&
@@ -64,6 +66,7 @@ class AuthService {
       _token = extractedUserData['token'];
       _userId = extractedUserData['userId'];
       _userRole = extractedUserData['userRole']; // ← This will now work!
+      _userName = extractedUserData['userName'];
       _expiryDate = expiryDate;
 
       return true;
@@ -94,6 +97,7 @@ class AuthService {
         _expiryDate = DateTime.parse(responseData['expiration']);
         _userId = responseData['userid'];
         _userRole = responseData['userRole'];
+        _userName = userName;
         _autoLogout();
         // notifyListeners();
         final prefs = await SharedPreferences.getInstance();
@@ -102,6 +106,7 @@ class AuthService {
           'userId': _userId,
           'expiryDate': _expiryDate?.toIso8601String(),
           'userRole': _userRole,
+          'userName': _userName,
         });
         prefs.setString('userData', userData);
       } else {}
@@ -131,6 +136,7 @@ class AuthService {
     _userId = extractedUserData['userId'];
     _expiryDate = expiryDate;
     _userRole = extractedUserData['userRole'];
+    _userName = extractedUserData['userName'];
     // notifyListeners();
     _autoLogout();
     return true;
@@ -144,6 +150,7 @@ class AuthService {
     _userId = null;
     _expiryDate = null;
     _userRole = null;
+    _userName = null;
     if (_authTimer != null) {
       _authTimer!.cancel();
       _authTimer = null;

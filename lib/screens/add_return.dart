@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:developer';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:flutter/services.dart';
 import 'package:lpg_station/models/cylinder_return.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 class ReturnAddScreen extends StatefulWidget {
@@ -554,7 +556,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Return Summary'),
-        content: Text(text, style: const TextStyle(color: Colors.black)),
+        content: Text(text, style: const TextStyle(color: AppColors.text)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -591,9 +593,9 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
             ? 'Return updated successfully'
             : 'Return created successfully';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          appSnackBar(
             content: Text(msg),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.success,
             duration: const Duration(seconds: 6),
           ),
         );
@@ -639,7 +641,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
           context: context,
           barrierDismissible: true,
           barrierLabel: 'Reset',
-          barrierColor: Colors.black54,
+          barrierColor: AppColors.textMuted,
           transitionDuration: const Duration(milliseconds: 250),
           pageBuilder: (_, __, ___) => const SizedBox.shrink(),
           transitionBuilder: (_, animation, __, ___) => ScaleTransition(
@@ -653,7 +655,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                 title: const Text('Reset'),
                 content: const Text(
                   'Reset all selections and scans?',
-                  style: TextStyle(color: Colors.black),
+                  style: TextStyle(color: AppColors.text),
                 ),
                 actions: [
                   TextButton(
@@ -849,12 +851,12 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                          color: AppColors.text,
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.black54),
+                      icon: const Icon(Icons.close, color: AppColors.textMuted),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -866,7 +868,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                   padding: EdgeInsets.all(20),
                   child: Text(
                     'All cylinder types have already been added.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: AppColors.textMuted),
                   ),
                 )
               else
@@ -896,7 +898,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                             lubName,
                             style: const TextStyle(
                               fontSize: 16,
-                              color: Colors.black87,
+                              color: AppColors.text,
                             ),
                           ),
                         ),
@@ -954,26 +956,21 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
             children: [
               // ── Title ─────────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
                 child: Row(
                   children: [
-                    IconButton(
-                      icon: const Icon(
-                        Icons.arrow_circle_left,
-                        color: Colors.white,
-                      ),
-                      onPressed: _isCreatingReturn ? null : widget.onBack,
+                    SquareIconButton(
+                      icon: Icons.chevron_left,
+                      tooltip: 'Back',
+                      onTap: _isCreatingReturn ? null : widget.onBack,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      widget.isEditMode ? 'EDIT RETURN' : 'ADD RETURN',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.isEditMode ? 'Edit return' : 'New return',
+                        style: AppTheme.screenTitle,
                       ),
                     ),
-                    const Spacer(),
                     // ── Scanner toggle ──────────────────────────────
                     if (_returnStatus == 'tagged' || _returnStatus == 'both')
                       _buildScannerToggle(),
@@ -1011,7 +1008,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                         child: TextField(
                           controller: _searchController,
                           style: const TextStyle(
-                            color: Colors.black87,
+                            color: AppColors.text,
                             fontSize: 14,
                           ),
                           onTap: () => _userIsTyping = true,
@@ -1019,8 +1016,9 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                           decoration: InputDecoration(
                             hintText: 'Search scanned barcodes',
                             filled: true,
-                            fillColor: Colors.white,
-                            prefixIcon: const Icon(Icons.search, size: 18),
+                            fillColor: AppColors.background,
+                            hintStyle: const TextStyle(color: AppColors.textMuted),
+                            prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.textMuted),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.clear),
@@ -1127,7 +1125,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                                     background: Container(
                                       alignment: Alignment.centerRight,
                                       padding: const EdgeInsets.only(right: 20),
-                                      color: Colors.red,
+                                      color: AppColors.danger,
                                       child: const Icon(
                                         Icons.delete,
                                         color: Colors.white,
@@ -1200,8 +1198,8 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                               gradient: LinearGradient(
                                 colors: _isCreatingReturn
                                     ? [
-                                        Colors.grey.shade400,
-                                        Colors.grey.shade500,
+                                        AppColors.textMuted,
+                                        AppColors.textMuted,
                                       ]
                                     : [Colors.white, AppTheme.primaryOrange],
                                 begin: Alignment.topCenter,
@@ -1239,7 +1237,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                                       fontWeight: FontWeight.bold,
                                       color: _isCreatingReturn
                                           ? Colors.white
-                                          : Colors.blue,
+                                          : AppColors.info,
                                     ),
                                   ),
                                 ],
@@ -1277,7 +1275,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                             children: [
                               Icon(
                                 Icons.restart_alt,
-                                color: Colors.red,
+                                color: AppColors.danger,
                                 size: 18,
                               ),
                               SizedBox(width: 6),
@@ -1285,7 +1283,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                                 'Reset',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.red,
+                                  color: AppColors.danger,
                                 ),
                               ),
                             ],
@@ -1318,7 +1316,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
         // ── Loading overlay ───────────────────────────────────────
         if (_isCreatingReturn || _isLoadingEditData)
           Container(
-            color: Colors.black54,
+            color: AppColors.textMuted,
             child: Center(
               child: Card(
                 child: Padding(
@@ -1335,13 +1333,13 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.black87,
+                          color: AppColors.text,
                         ),
                       ),
                       const SizedBox(height: 8),
                       const Text(
                         'Please wait',
-                        style: TextStyle(fontSize: 14, color: Colors.black54),
+                        style: TextStyle(fontSize: 14, color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -1362,11 +1360,11 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
         const Padding(
           padding: EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
-            'Return Status',
+            'Return type',
             style: TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
+              color: AppColors.textSoft,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -1385,16 +1383,16 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.1),
+              color: AppColors.success.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.green.withOpacity(0.3)),
+              border: Border.all(color: AppColors.success.withOpacity(0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.qr_code_scanner, color: Colors.green, size: 20),
+                    Icon(Icons.qr_code_scanner, color: AppColors.success, size: 20),
                     SizedBox(width: 8),
                     Text(
                       'Tagged Cylinders - Scan to Add',
@@ -1430,16 +1428,16 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
+                color: AppColors.accentText.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                border: Border.all(color: AppColors.accentText.withOpacity(0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Row(
                     children: [
-                      Icon(Icons.propane_tank, color: Colors.orange, size: 20),
+                      Icon(Icons.propane_tank, color: AppColors.accentText, size: 20),
                       SizedBox(width: 8),
                       Text(
                         'Cylinders to Return',
@@ -1456,7 +1454,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                     const Center(
                       child: Padding(
                         padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(color: Colors.orange),
+                        child: CircularProgressIndicator(color: AppColors.accentText),
                       ),
                     )
                   else if (_selectedCustomer == null)
@@ -1570,7 +1568,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
               child: TextField(
                 controller: ctrl,
                 keyboardType: TextInputType.number,
-                style: const TextStyle(color: Colors.black87, fontSize: 14),
+                style: const TextStyle(color: AppColors.text, fontSize: 14),
                 onTap: () => _userIsTyping = true,
                 onChanged: (v) {
                   _userIsTyping = true;
@@ -1586,9 +1584,9 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                 },
                 decoration: InputDecoration(
                   hintText: 'Enter qty (max $maxQty)',
-                  hintStyle: TextStyle(color: Colors.grey[500], fontSize: 12),
+                  hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: AppColors.background,
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1609,28 +1607,30 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
 
   Widget _buildStatusButton(String label, String value) {
     final isSelected = _returnStatus == value;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _returnStatus = value);
-        _returnFocusToScanner();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryBlue : Colors.white24,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isSelected ? AppTheme.primaryBlue : Colors.white38,
-            width: 2,
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: () {
+          setState(() => _returnStatus = value);
+          _returnFocusToScanner();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.accent : AppColors.surface,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: isSelected ? AppColors.accent : AppColors.border),
           ),
-        ),
-        child: Center(
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? Colors.white : Colors.white70,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              fontSize: 13,
+              color: isSelected ? AppColors.onAccent : AppColors.textSoft,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              fontSize: 14,
             ),
           ),
         ),
@@ -1653,15 +1653,14 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
             _applySearch();
           },
           child: Chip(
-            backgroundColor: selected
-                ? AppTheme.primaryBlue
-                : AppTheme.primaryBlue.withOpacity(0.1),
+            backgroundColor: selected ? AppColors.badgeBg : AppColors.surface,
+            side: BorderSide(color: selected ? AppColors.accent : AppColors.border),
             avatar: CircleAvatar(
-              backgroundColor: selected ? Colors.white : AppTheme.primaryBlue,
+              backgroundColor: selected ? AppColors.accent : AppColors.raised,
               child: Text(
                 count.toString(),
                 style: TextStyle(
-                  color: selected ? AppTheme.primaryBlue : Colors.white,
+                  color: selected ? AppColors.onAccent : AppColors.text,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1671,7 +1670,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
               _lubNames[lubId] ?? '',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : Colors.black87,
+                color: selected ? Colors.white : AppColors.text,
               ),
             ),
           ),
@@ -1715,7 +1714,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
                 height: 20,
                 margin: const EdgeInsets.symmetric(horizontal: 2),
                 decoration: const BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -1740,7 +1739,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Scan Failed'),
-        content: Text(message, style: const TextStyle(color: Colors.black)),
+        content: Text(message, style: const TextStyle(color: AppColors.text)),
         actions: [
           TextButton(
             onPressed: () {
@@ -1761,7 +1760,7 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
           title: const Text('Delete Scan'),
           content: Text(
             'Remove barcode:\n$barcode ?',
-            style: const TextStyle(color: Colors.black),
+            style: const TextStyle(color: AppColors.text),
           ),
           actions: [
             TextButton(
@@ -1779,14 +1778,20 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : Colors.green,
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
       ),
     );
   }
 
   // ═══════════════════════════ FIELD HELPERS ════════════════════════════
+
+  BoxDecoration _fieldBox() => BoxDecoration(
+    color: AppColors.surface,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: AppColors.border),
+  );
 
   Widget _tapField({
     required IconData icon,
@@ -1795,41 +1800,36 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
     VoidCallback? onTap,
     bool isDisabled = false,
   }) {
-    return GestureDetector(
-      onTap: isDisabled ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey.shade300),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Icon(icon, color: AppTheme.primaryOrange, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      value ?? placeholder,
-                      style: TextStyle(
-                        color: value != null
-                            ? Colors.black87
-                            : Colors.grey.shade600,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+    return Opacity(
+      opacity: isDisabled ? 0.55 : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: isDisabled ? null : onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: _fieldBox(),
+            child: Row(
+              children: [
+                Icon(icon, color: AppColors.textMuted, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    value ?? placeholder,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: value != null ? FontWeight.w600 : FontWeight.w400,
+                      color: value != null ? AppColors.text : AppColors.textMuted,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted, size: 22),
+              ],
             ),
-            Icon(Icons.arrow_drop_down, color: Colors.grey.shade600),
-          ],
+          ),
         ),
       ),
     );
@@ -1837,39 +1837,17 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
 
   Widget _autoField(IconData icon, String value) {
     return Container(
+      constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+      decoration: _fieldBox(),
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primaryOrange, size: 20),
-          const SizedBox(width: 12),
+          Icon(icon, color: AppColors.textMuted, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.black87,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Text(
-              'AUTO',
-              style: TextStyle(
-                color: Colors.green,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1879,33 +1857,22 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
 
   Widget _loadingField(String label) {
     return Container(
+      constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+      decoration: _fieldBox(),
       child: Row(
         children: [
-          SizedBox(
+          const SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppTheme.primaryOrange,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
           ),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-          ),
+          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 14)),
         ],
       ),
     );
   }
-
-  // ═══════════════════════════ SHEET HELPERS ════════════════════════════
 
   Widget _sheet({required double height, required Widget child}) {
     return Container(
@@ -1958,12 +1925,12 @@ class _ReturnAddScreenState extends State<ReturnAddScreen> {
       child: TextField(
         controller: ctrl,
         autofocus: true,
-        style: const TextStyle(color: Colors.black87),
+        style: const TextStyle(color: AppColors.text),
         decoration: InputDecoration(
           hintText: hint,
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: const Icon(Icons.search),
+          fillColor: AppColors.background,
+          prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,

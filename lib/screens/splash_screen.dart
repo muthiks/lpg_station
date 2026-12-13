@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lpg_station/services/auth_service.dart';
+import 'package:lpg_station/theme/theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -61,46 +62,45 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Logo without shadow
-              Image.asset('assets/images/logo.png', width: 200, height: 200),
-              // const SizedBox(height: 40),
-              // // App name
-              // const Text(
-              //   'LPG Depot',
-              //   style: TextStyle(
-              //     fontSize: 28,
-              //     fontWeight: FontWeight.bold,
-              //     color: Colors.black87,
-              //     letterSpacing: 1.2,
-              //   ),
-              // ),
-              const SizedBox(height: 10),
-              // Tagline
-              Text(
-                'Cylinder Management System',
+              // Logo on a white tile so it reads on the dark background
+              Container(
+                width: 120,
+                height: 120,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(32),
+                ),
+                child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Luqman Gas',
                 style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade600,
-                  letterSpacing: 0.5,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
                 ),
               ),
+              const SizedBox(height: 4),
+              const Text(
+                'Station app',
+                style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+              ),
               const SizedBox(height: 40),
-              // Loading indicator
-              SizedBox(
-                width: 30,
-                height: 30,
+              const SizedBox(
+                width: 28,
+                height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    Colors.blue.shade400,
-                  ),
+                  color: AppColors.accent,
                 ),
               ),
             ],

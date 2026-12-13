@@ -2,11 +2,14 @@
 
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:intl/intl.dart';
 import 'package:lpg_station/models/sale_item.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/confirm_box.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/widget/item_sheet.dart';
 import 'package:lpg_station/widget/sale_item_card.dart';
 import 'package:lpg_station/widget/scanner_toggle.dart';
@@ -465,41 +468,12 @@ class _AddSaleState extends State<AddSale> {
   // ── CHANGE 2: Swipe-to-delete with confirmation dialog ───────────────
   Future<bool> _confirmItemDelete(int index) async {
     final item = saleItems[index];
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Row(
-          children: [
-            Icon(Icons.delete_outline, color: Colors.red, size: 22),
-            SizedBox(width: 8),
-            Text(
-              'Remove Item',
-              style: TextStyle(fontSize: 16, color: Colors.black),
-            ),
-          ],
-        ),
-        content: Text(
-          'Remove "${item.cylinderTypeName}" (x${item.quantity}) from this sale?',
-          style: const TextStyle(fontSize: 14, color: Colors.black),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text('Remove', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmBox(
+      context,
+      title: 'Remove item?',
+      message: 'Remove ${item.cylinderTypeName} (×${item.quantity}) from this sale?',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
     if (confirmed == true) {
       setState(() {
@@ -745,7 +719,7 @@ class _AddSaleState extends State<AddSale> {
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(
         content: Text(msg),
         backgroundColor: isError ? Colors.red : Colors.green,
       ),
@@ -759,7 +733,7 @@ class _AddSaleState extends State<AddSale> {
     if (_isLoadingStations) {
       return _scaffold(
         child: Center(
-          child: CircularProgressIndicator(color: AppTheme.primaryOrange),
+          child: CircularProgressIndicator(color: AppColors.accent),
         ),
       );
     }
@@ -803,109 +777,96 @@ class _AddSaleState extends State<AddSale> {
   // REPLACE your existing _scaffold() method with this:
 
   Widget _scaffold({required Widget child}) {
+    final title = widget.isEditMode ? 'Edit sale' : 'New sale';
     return Stack(
       children: [
         Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Header: Back + Title + Submit/Update Button ──────────────
+            // ── Header: Back + Title + status pill ────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 16, 6),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Row(
                 children: [
-                  // Back arrow
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: const Icon(
-                      Icons.arrow_circle_left,
-                      color: Colors.white,
-                      size: 26,
-                    ),
-                    onPressed: widget.onBack,
-                  ),
-                  const SizedBox(width: 8),
-
-                  // Title
+                  SquareIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: widget.onBack),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.isEditMode ? 'Edit Sale' : 'Add New Sale',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                        Text(title, style: AppTheme.screenTitle),
                         if (widget.isEditMode && widget.editSale != null)
                           Text(
                             widget.editSale!.invoiceNo,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white.withOpacity(0.6),
-                            ),
+                            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
                       ],
                     ),
                   ),
-
-                  // Loading indicator (when loading stock)
                   if (_isLoadingStock)
                     const Padding(
-                      padding: EdgeInsets.only(right: 12),
+                      padding: EdgeInsets.only(right: 10),
                       child: SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white70,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
                       ),
                     ),
+                  SaleStatusPill(widget.editSale?.status ?? 'Draft'),
+                ],
+              ),
+            ),
+            Expanded(child: child),
 
-                  // ── Submit/Update Button ──────────────────────────────────
-                  TextButton.icon(
-                    onPressed: _isSubmitting ? null : _saveSale,
-                    icon: _isSubmitting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            widget.isEditMode
-                                ? Icons.check_circle
-                                : Icons.add_circle,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                    label: Text(
-                      _isSubmitting
-                          ? 'Saving...'
-                          : (widget.isEditMode ? 'Update' : 'Submit'),
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+            // ── Bottom bar: total + save ───────────────────────────────
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                border: Border(top: BorderSide(color: AppColors.borderStrong)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Total', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                        Text(
+                          'KSh ${NumberFormat('#,##0').format(totalAmount)}',
+                          style: const TextStyle(color: AppColors.text, fontSize: 24, fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ),
-                    style: TextButton.styleFrom(
-                      backgroundColor: _isSubmitting
-                          ? AppTheme.primaryOrange.withOpacity(0.5)
-                          : AppTheme.primaryOrange.withOpacity(0.25),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                  ),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: _isSubmitting ? null : _saveSale,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.onAccent,
+                        disabledBackgroundColor: AppColors.accent.withValues(alpha: 0.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 26),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      child: _isSubmitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.onAccent),
+                            )
+                          : Text(
+                              widget.isEditMode ? 'Update sale' : 'Save sale',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
                     ),
                   ),
                 ],
               ),
             ),
-            Expanded(child: child),
           ],
         ),
 
@@ -936,7 +897,7 @@ class _AddSaleState extends State<AddSale> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -979,15 +940,14 @@ class _AddSaleState extends State<AddSale> {
                 // ── Delivery Type ─────────────────────────────────────────
                 _sectionLabel('Delivery Type'),
                 const SizedBox(height: 4),
-                _styledDropdown<String>(
-                  icon: Icons.local_shipping,
-                  value: _deliveryType,
-                  items: const ['Own Picking', 'Delivery'],
-                  labelOf: (v) => v,
-                  onChanged: (v) => setState(() {
-                    _deliveryType = v ?? 'Own Picking';
-                    if (_deliveryType == 'Own Picking')
+                SegmentedTabs(
+                  labels: const ['Delivery', 'Own picking'],
+                  selected: _deliveryType == 'Delivery' ? 0 : 1,
+                  onChanged: (i) => setState(() {
+                    _deliveryType = i == 0 ? 'Delivery' : 'Own Picking';
+                    if (_deliveryType == 'Own Picking') {
                       _selectedDeliveryGuy = null;
+                    }
                   }),
                 ),
 
@@ -1017,30 +977,18 @@ class _AddSaleState extends State<AddSale> {
                 // ── Items header ──────────────────────────────────────────
                 Row(
                   children: [
-                    _sectionLabel('Items'),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: _addSaleItem,
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isLoadingStock
-                                ? Icons.hourglass_empty
-                                : Icons.add_circle_outline,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _isLoadingStock ? 'Loading...' : 'Add Item',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                    Expanded(
+                      child: Text(
+                        'ITEMS · ${saleItems.length}',
+                        style: AppTheme.sectionLabel,
                       ),
+                    ),
+                    GhostButton(
+                      label: _isLoadingStock ? 'Loading…' : 'Add item',
+                      icon: _isLoadingStock ? Icons.hourglass_empty : Icons.add,
+                      foreground: AppColors.accentText,
+                      height: 38,
+                      onPressed: _addSaleItem,
                     ),
                   ],
                 ),
@@ -1058,32 +1006,18 @@ class _AddSaleState extends State<AddSale> {
                 // ── Items list ────────────────────────────────────────────
                 if (saleItems.isEmpty)
                   Container(
-                    padding: const EdgeInsets.all(32),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.primaryOrange.withOpacity(0.3),
-                      ),
-                    ),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 48,
-                            color: Colors.white.withOpacity(0.3),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'No items added yet',
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: AppTheme.card(radius: 16),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.propane_tank_outlined, size: 40, color: AppColors.textMuted),
+                        SizedBox(height: 8),
+                        Text(
+                          'No items yet. Tap Add item.',
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                        ),
+                      ],
                     ),
                   )
                 else
@@ -1102,8 +1036,8 @@ class _AddSaleState extends State<AddSale> {
                         padding: const EdgeInsets.only(right: 20),
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
-                          color: Colors.red,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.deleteButton,
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: const Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -1141,30 +1075,14 @@ class _AddSaleState extends State<AddSale> {
                     );
                   }),
 
-                if (saleItems.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Total Amount',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'KSh ${NumberFormat('#,##0').format(totalAmount)}',
-                        style: const TextStyle(
-                          color: Colors.purple,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                if (saleItems.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    child: Text(
+                      'Tap an item to edit it, swipe left to remove.',
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
                   ),
-                ],
 
                 const SizedBox(height: 16),
 
@@ -1184,13 +1102,18 @@ class _AddSaleState extends State<AddSale> {
   Widget _sectionLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w600,
-        fontSize: 13,
-      ),
+      style: const TextStyle(color: AppColors.textSoft, fontWeight: FontWeight.w600, fontSize: 13),
     );
   }
+
+  BoxDecoration _fieldBox({bool highlight = false}) => BoxDecoration(
+    color: AppColors.surface,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(
+      color: highlight ? AppColors.accent : AppColors.border,
+      width: highlight ? 1.5 : 1,
+    ),
+  );
 
   Widget _tapField({
     required IconData icon,
@@ -1199,43 +1122,36 @@ class _AddSaleState extends State<AddSale> {
     VoidCallback? onTap,
     bool isDisabled = false,
   }) {
-    return GestureDetector(
-      onTap: isDisabled ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: AppTheme.primaryOrange, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                value ?? placeholder,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: value != null
-                      ? Colors.black87
-                      : const Color(0xFF757575),
+    return Opacity(
+      opacity: isDisabled ? 0.55 : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: isDisabled ? null : onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: _fieldBox(),
+            child: Row(
+              children: [
+                Icon(icon, color: AppColors.textMuted, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    value ?? placeholder,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: value != null ? FontWeight.w600 : FontWeight.w400,
+                      color: value != null ? AppColors.text : AppColors.textMuted,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                overflow: TextOverflow.ellipsis,
-              ),
+                const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted, size: 22),
+              ],
             ),
-            const Icon(
-              Icons.keyboard_arrow_down,
-              color: Color(0xFF757575),
-              size: 22,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1251,43 +1167,24 @@ class _AddSaleState extends State<AddSale> {
     bool isDisabled = false,
   }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+      decoration: _fieldBox(),
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primaryOrange, size: 20),
-          const SizedBox(width: 12),
+          Icon(icon, color: AppColors.textMuted, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: DropdownButtonHideUnderline(
               child: DropdownButton<T>(
                 value: value,
                 isExpanded: true,
                 isDense: false,
-                dropdownColor: Colors.white,
-                style: const TextStyle(fontSize: 14, color: Colors.black87),
-                icon: const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: Color(0xFF757575),
-                  size: 22,
-                ),
+                dropdownColor: AppColors.raised,
+                borderRadius: BorderRadius.circular(14),
+                style: const TextStyle(fontSize: 15, color: AppColors.text),
+                icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted, size: 22),
                 hint: hint != null
-                    ? Text(
-                        hint,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF757575),
-                        ),
-                      )
+                    ? Text(hint, style: const TextStyle(fontSize: 15, color: AppColors.textMuted))
                     : null,
                 items: isDisabled
                     ? null
@@ -1297,10 +1194,7 @@ class _AddSaleState extends State<AddSale> {
                               value: t,
                               child: Text(
                                 labelOf(t),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.black87,
-                                ),
+                                style: const TextStyle(fontSize: 15, color: AppColors.text),
                               ),
                             ),
                           )
@@ -1316,45 +1210,17 @@ class _AddSaleState extends State<AddSale> {
 
   Widget _autoField(IconData icon, String value) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: _fieldBox(),
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primaryOrange, size: 20),
-          const SizedBox(width: 12),
+          Icon(icon, color: AppColors.textMuted, size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                color: Colors.black87,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Text(
-              'AUTO',
-              style: TextStyle(
-                color: Colors.green,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1364,33 +1230,18 @@ class _AddSaleState extends State<AddSale> {
 
   Widget _loadingField(String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: _fieldBox(),
       child: Row(
         children: [
-          SizedBox(
+          const SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppTheme.primaryOrange,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
           ),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: const TextStyle(color: Color(0xFF757575), fontSize: 14),
-          ),
+          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 14)),
         ],
       ),
     );
@@ -1449,15 +1300,25 @@ class _AddSaleState extends State<AddSale> {
       child: TextField(
         controller: ctrl,
         autofocus: true,
-        style: const TextStyle(color: Colors.black87),
+        style: const TextStyle(color: AppColors.text),
+        cursorColor: AppColors.accent,
         decoration: InputDecoration(
           hintText: hint,
+          hintStyle: const TextStyle(color: AppColors.textMuted),
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: const Icon(Icons.search),
+          fillColor: AppColors.background,
+          prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -1479,9 +1340,11 @@ class _AddSaleState extends State<AddSale> {
   }) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      color: isSelected
-          ? AppTheme.primaryOrange.withOpacity(0.2)
-          : Colors.white.withOpacity(0.1),
+      color: isSelected ? AppColors.badgeBg : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: isSelected ? AppColors.accent : AppColors.border),
+      ),
       child: ListTile(
         leading: Icon(
           isSelected ? Icons.check_circle : icon,

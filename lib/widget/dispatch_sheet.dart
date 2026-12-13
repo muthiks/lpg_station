@@ -1,9 +1,11 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:flutter/services.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/widget/barcode_scanner_view.dart';
 
 class DispatchSheet extends StatefulWidget {
@@ -237,9 +239,9 @@ class _DispatchSheetState extends State<DispatchSheet> {
 
   void _showSnack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      appSnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : Colors.green,
+        backgroundColor: isError ? AppColors.danger : AppColors.success,
       ),
     );
   }
@@ -253,14 +255,10 @@ class _DispatchSheetState extends State<DispatchSheet> {
         maxChildSize: 0.95,
         expand: false,
         builder: (_, scrollCtrl) => Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF2C1810), Color(0xFF1A1A1A)],
-            ),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(color: AppTheme.primaryOrange.withOpacity(0.3)),
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: AppColors.borderStrong)),
           ),
           child: Column(
             children: [
@@ -269,50 +267,44 @@ class _DispatchSheetState extends State<DispatchSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white38,
+                  color: AppColors.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.local_shipping,
-                      color: AppTheme.primaryOrange,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Dispatch Sale',
+                            'Dispatch sale',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 22,
                             ),
                           ),
                           Text(
-                            widget.sale.invoiceNo,
-                            style: TextStyle(
-                              color: Colors.white.withOpacity(0.55),
-                              fontSize: 12,
-                            ),
+                            '${widget.sale.invoiceNo} · ${widget.sale.customerName}',
+                            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white70),
-                      onPressed: () => Navigator.pop(context),
+                    SquareIconButton(
+                      icon: Icons.close,
+                      tooltip: 'Close',
+                      background: AppColors.raised,
+                      borderColor: AppColors.borderStrong,
+                      onTap: () => Navigator.pop(context),
                     ),
                   ],
                 ),
               ),
-              const Divider(color: Colors.white12, height: 20),
+              const SizedBox(height: 14),
               Expanded(
                 child: _mode == null
                     ? _buildModeSelector(scrollCtrl)
@@ -477,9 +469,9 @@ class _DispatchSheetState extends State<DispatchSheet> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.15),
+                      color: AppColors.danger.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.withOpacity(0.4)),
+                      border: Border.all(color: AppColors.danger.withOpacity(0.4)),
                     ),
                     child: Row(
                       children: [
@@ -682,12 +674,12 @@ class _DispatchSheetState extends State<DispatchSheet> {
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: complete
-            ? Colors.green.withOpacity(0.08)
+            ? AppColors.success.withOpacity(0.08)
             : Colors.white.withOpacity(0.04),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: complete
-              ? Colors.green.withOpacity(0.4)
+              ? AppColors.success.withOpacity(0.4)
               : Colors.white.withOpacity(0.1),
         ),
       ),
@@ -704,7 +696,7 @@ class _DispatchSheetState extends State<DispatchSheet> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: complete ? Colors.green : AppTheme.primaryOrange,
+                    color: complete ? AppColors.success : AppTheme.primaryOrange,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -902,12 +894,12 @@ class _CountBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: complete
-            ? Colors.green.withOpacity(0.2)
+            ? AppColors.success.withOpacity(0.2)
             : AppTheme.primaryOrange.withOpacity(0.15),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: complete
-              ? Colors.green.withOpacity(0.5)
+              ? AppColors.success.withOpacity(0.5)
               : AppTheme.primaryOrange.withOpacity(0.4),
         ),
       ),

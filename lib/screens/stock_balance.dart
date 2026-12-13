@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
+import 'package:lpg_station/widget/progress_row.dart';
 
 class StockBalanceScreen extends StatefulWidget {
   const StockBalanceScreen({super.key});
@@ -141,12 +143,12 @@ class _StockBalanceState extends State<StockBalanceScreen> {
                   child: TextField(
                     controller: search,
                     autofocus: true,
-                    style: const TextStyle(color: Colors.black87),
+                    style: const TextStyle(color: AppColors.text),
                     decoration: InputDecoration(
                       hintText: 'Search stations...',
                       filled: true,
-                      fillColor: Colors.white,
-                      prefixIcon: const Icon(Icons.search),
+                      fillColor: AppColors.background,
+                      prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -232,292 +234,107 @@ class _StockBalanceState extends State<StockBalanceScreen> {
 
   // ═══════════════════════════ BUILD ═══════════════════════════════════
 
+  /// Filled count at or below this shows as low.
+  static const int _lowStock = 5;
+
   @override
   Widget build(BuildContext context) {
     // ── Initial stations loading
     if (_isLoadingStations) {
-      return Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
-      );
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
 
     // ── Station load error
     if (_errorMessage != null && _stations.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadStations,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: 'Could not load stations',
+        message: _errorMessage,
+        action: AccentButton(label: 'Try again', onPressed: _loadStations),
       );
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Station Selector ────────────────────────
-        if (_stations.length > 1)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.1),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(20),
-                bottomRight: Radius.circular(20),
-              ),
-            ),
-            child: InkWell(
-              onTap: _showStationSelector,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warehouse,
-                      color: AppTheme.primaryOrange,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _selectedStation?.stationName ?? 'Select Station',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: _selectedStation != null
-                              ? Colors.black87
-                              : Colors.grey[600],
-                          fontWeight: _selectedStation != null
-                              ? FontWeight.w500
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.arrow_drop_down, color: AppTheme.primaryBlue),
-                  ],
-                ),
-              ),
+        // ── Station picker (one station: shown, not tappable)
+        if (_stations.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: PickerButton(
+              icon: Icons.location_on_outlined,
+              iconColor: AppColors.accentText,
+              label: _selectedStation?.stationName ?? 'Select station',
+              showChevron: _stations.length > 1,
+              height: 46,
+              onTap: _stations.length > 1 ? _showStationSelector : null,
             ),
           ),
-
-        // ── Single station label ─────────────────────
-        if (_stations.length == 1 && _selectedStation != null)
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryBlue.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.primaryBlue.withOpacity(0.3)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.warehouse, color: AppTheme.primaryBlue, size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _selectedStation!.stationName,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'AUTO',
-                    style: TextStyle(
-                      color: Colors.green,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-        // ── Content area ─────────────────────────────
         Expanded(child: _buildContent()),
       ],
     );
   }
 
   Widget _buildContent() {
-    // No station selected
     if (_selectedStation == null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.warehouse,
-              size: 80,
-              color: Colors.white.withOpacity(0.2),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Select a station to view stock',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap the dropdown above to choose a station',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.4),
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
+      return const EmptyState(
+        icon: Icons.warehouse_outlined,
+        title: 'Pick a station',
+        message: 'Tap the station box above to see its stock.',
       );
     }
 
-    // Loading stock
     if (_isLoadingStock) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: AppTheme.primaryBlue),
-            SizedBox(height: 16),
-            Text('Loading stock...', style: TextStyle(color: Colors.white70)),
-          ],
-        ),
-      );
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
 
-    // Stock load error
     if (_errorMessage != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => _loadStock(_selectedStation!.stationID),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
+      return EmptyState(
+        icon: Icons.cloud_off,
+        title: 'Could not load stock',
+        message: _errorMessage,
+        action: AccentButton(
+          label: 'Try again',
+          onPressed: () => _loadStock(_selectedStation!.stationID),
         ),
       );
     }
 
-    // No stock data
-    if (_currentStock == null) {
-      return Center(
-        child: Text(
-          'No stock data available',
-          style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16),
-        ),
-      );
-    }
-
-    final stock = _currentStock!;
-    final hasCylinders = stock.cylinders.isNotEmpty;
-    final hasAccessories = stock.accessories.isNotEmpty;
-
-    if (!hasCylinders && !hasAccessories) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 80,
-              color: Colors.white.withOpacity(0.2),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No stock items found',
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.6),
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
+    final stock = _currentStock;
+    if (stock == null || (stock.cylinders.isEmpty && stock.accessories.isEmpty)) {
+      return const EmptyState(
+        icon: Icons.inventory_2_outlined,
+        title: 'No stock at this station',
       );
     }
 
     return RefreshIndicator(
       onRefresh: () => _loadStock(_selectedStation!.stationID),
-      color: AppTheme.primaryBlue,
+      color: AppColors.accent,
+      backgroundColor: AppColors.surface,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         children: [
-          // ── Cylinders Section ──────────────────────
-          if (hasCylinders) ...[
-            _sectionHeader('Cylinders', Icons.propane_tank, Colors.white),
-            const SizedBox(height: 10),
-            ...stock.cylinders.map((c) => _buildCylinderCard(c)),
+          if (stock.cylinders.isNotEmpty) ...[
+            _legend(),
+            const SizedBox(height: 8),
+            for (final c in stock.cylinders) ...[
+              _buildCylinderCard(c),
+              const SizedBox(height: 10),
+            ],
           ],
-
-          if (hasCylinders && hasAccessories) const SizedBox(height: 8),
-
-          // ── Accessories Section ────────────────────
-          if (hasAccessories) ...[
-            _sectionHeader('Accessories', Icons.settings, Colors.purple),
-            const SizedBox(height: 10),
-            ...stock.accessories.map((a) => _buildAccessoryCard(a)),
+          if (stock.accessories.isNotEmpty) ...[
+            const SectionLabel('Accessories', padding: EdgeInsets.fromLTRB(4, 6, 4, 8)),
+            Container(
+              decoration: AppTheme.card(radius: 14),
+              child: Column(
+                children: [
+                  for (var i = 0; i < stock.accessories.length; i++)
+                    _buildAccessoryRow(stock.accessories[i], last: i == stock.accessories.length - 1),
+                ],
+              ),
+            ),
           ],
-
-          const SizedBox(height: 16),
         ],
       ),
     );
@@ -525,305 +342,188 @@ class _StockBalanceState extends State<StockBalanceScreen> {
 
   // ═══════════════════════════ CARD BUILDERS ════════════════════════════
 
-  Widget _sectionHeader(String title, IconData icon, Color color) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: color, size: 18),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
+  static const Color _emptyColor = Color(0xFF4A5875);
+
+  Widget _legend() {
+    Widget item(Color c, String t) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+            ),
+            const SizedBox(width: 6),
+            Text(t, style: const TextStyle(color: AppColors.textSoft, fontSize: 12)),
+          ],
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Wrap(
+        spacing: 14,
+        children: [
+          item(AppColors.success, 'Filled'),
+          item(AppColors.accent, 'Reserved'),
+          item(_emptyColor, 'Empty'),
+        ],
+      ),
     );
   }
 
   Widget _buildCylinderCard(CylinderTypeDto cylinder) {
     // Sum totals across all items in this cylinder group
-    final totalFilled = cylinder.items.fold<int>(
-      0,
-      (s, i) => s + (i.filled ?? 0),
-    );
-    final totalEmpty = cylinder.items.fold<int>(
-      0,
-      (s, i) => s + (i.empty ?? 0),
-    );
-    final totalReserved = cylinder.items.fold<int>(
-      0,
-      (s, i) => s + (i.reserved ?? 0),
-    );
-    final grandTotal = totalFilled + totalEmpty + totalReserved;
+    final totalFilled = cylinder.items.fold<int>(0, (s, i) => s + i.filled);
+    final totalEmpty = cylinder.items.fold<int>(0, (s, i) => s + i.empty);
+    final totalReserved = cylinder.items.fold<int>(0, (s, i) => s + i.reserved);
+    final low = totalFilled <= _lowStock;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.withOpacity(0.3)),
+      padding: const EdgeInsets.all(14),
+      decoration: AppTheme.card(
+        color: low ? AppColors.warnBg : AppColors.surface,
+        borderColor: low ? AppColors.warnBorder : AppColors.border,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Header ─────────────────────────────
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(12),
-                topRight: Radius.circular(12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  cylinder.cylinderName,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w700),
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.propane_tank, color: Colors.blue, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    cylinder.cylinderName,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Total: $grandTotal',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+              if (low) ...[
+                const SizedBox(width: 6),
+                const StatusPill('Low'),
               ],
-            ),
+              const Spacer(),
+              const Text('filled', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+              const SizedBox(width: 8),
+              Text(
+                '$totalFilled',
+                style: TextStyle(
+                  color: low ? AppColors.warnText : AppColors.success,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-
-          // ── Stats Row ──────────────────────────
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                _statBox(
-                  'Filled',
-                  totalFilled,
-                  Colors.tealAccent,
-                  Icons.check_circle,
-                ),
-                const SizedBox(width: 8),
-                _statBox(
-                  'Empty',
-                  totalEmpty,
-                  Colors.orange,
-                  Icons.circle_outlined,
-                ),
-                const SizedBox(width: 8),
-                _statBox(
-                  'Reserved',
-                  totalReserved,
-                  Colors.deepPurple,
-                  Icons.lock_outline,
-                ),
-              ],
-            ),
+          const SizedBox(height: 10),
+          _stackBar(totalFilled, totalReserved, totalEmpty),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            children: [
+              _count(totalFilled, 'filled'),
+              _count(totalReserved, 'reserved'),
+              _count(totalEmpty, 'empty'),
+            ],
           ),
-
-          // ── Per-item breakdown (if multiple items per cylinder) ──
-          if (cylinder.items.length > 1)
-            ...cylinder.items.map((item) => _buildCylinderItemRow(item)),
+          // ── Per-item breakdown (if several brands/items share this size)
+          if (cylinder.items.length > 1) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: AppColors.border),
+            const SizedBox(height: 8),
+            for (final item in cylinder.items) _buildCylinderItemRow(item),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _stackBar(int filled, int reserved, int empty) {
+    final total = filled + reserved + empty;
+    if (total == 0) {
+      return Container(
+        height: 12,
+        decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(4)),
+      );
+    }
+    Widget seg(int v, Color c) => v <= 0
+        ? const SizedBox.shrink()
+        : Expanded(
+            flex: v,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4)),
+            ),
+          );
+    return SizedBox(
+      height: 12,
+      child: Row(
+        children: [
+          seg(filled, AppColors.success),
+          seg(reserved, AppColors.accent),
+          seg(empty, _emptyColor),
+        ],
+      ),
+    );
+  }
+
+  Widget _count(int v, String label) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$v ',
+            style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
+          ),
+          TextSpan(text: label),
+        ],
+      ),
+      style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
     );
   }
 
   Widget _buildCylinderItemRow(CylinderItemDto item) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          const SizedBox(width: 26),
           Expanded(
             child: Text(
               item.lubName,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: AppColors.textSoft, fontSize: 12),
             ),
           ),
-          _miniStat('F', item.filled ?? 0, Colors.green),
-          const SizedBox(width: 8),
-          _miniStat('E', item.empty ?? 0, Colors.orange),
-          const SizedBox(width: 8),
-          _miniStat('R', item.reserved ?? 0, Colors.blue),
+          Text(
+            '${item.filled} filled · ${item.reserved} res · ${item.empty} empty',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildAccessoryCard(AccessoryDto accessory) {
-    final available = accessory.availableQty ?? 0;
-    final reserved = accessory.reserved ?? 0;
-    final total = available + reserved;
+  Widget _buildAccessoryRow(AccessoryDto accessory, {required bool last}) {
+    final available = accessory.availableQty;
+    final reserved = accessory.reserved;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.purple.withOpacity(0.3)),
+        border: last ? null : const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
-          // Icon
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.purple.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.settings, color: Colors.purple, size: 20),
-          ),
-          const SizedBox(width: 12),
-          // Name + total
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  accessory.lubName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Total: $total',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
+            child: Text(
+              accessory.lubName,
+              style: const TextStyle(color: AppColors.text, fontSize: 14),
             ),
           ),
-          // Stats
-          Row(
-            children: [
-              _statPill('Available', available, Colors.tealAccent),
-              const SizedBox(width: 8),
-              _statPill('Reserved', reserved, Colors.deepPurple),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ═══════════════════════════ SMALL HELPERS ════════════════════════════
-
-  Widget _statBox(String label, int value, Color color, IconData icon) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.3)),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 4),
-            Text(
-              value.toString(),
-              style: TextStyle(
-                color: color,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 11,
-              ),
-            ),
+          if (reserved > 0) ...[
+            Text('$reserved reserved', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            const SizedBox(width: 12),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _miniStat(String label, int value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Text(
-        '$label: $value',
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Widget _statPill(String label, int value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Column(
-        children: [
           Text(
-            value.toString(),
-            style: TextStyle(
-              color: color,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 10,
-            ),
+            '$available',
+            style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w700),
           ),
         ],
       ),

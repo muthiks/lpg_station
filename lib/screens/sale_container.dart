@@ -5,7 +5,9 @@ import 'package:lpg_station/screens/sale_list.dart';
 import 'package:lpg_station/services/auth_service.dart';
 
 class SaleContainer extends StatefulWidget {
-  const SaleContainer({super.key});
+  /// When true on open, go straight to "New sale" (Home's big button).
+  final ValueNotifier<bool>? newSaleRequest;
+  const SaleContainer({super.key, this.newSaleRequest});
 
   @override
   State<SaleContainer> createState() => _SaleContainerState();
@@ -14,6 +16,15 @@ class SaleContainer extends StatefulWidget {
 class _SaleContainerState extends State<SaleContainer> {
   bool _showAddScreen = false;
   SaleDto? _editSale; // null = Add New Sale, non-null = Edit Sale
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.newSaleRequest?.value == true) {
+      widget.newSaleRequest!.value = false;
+      _showAddScreen = true;
+    }
+  }
 
   void _navigateToAdd() {
     setState(() {

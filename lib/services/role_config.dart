@@ -7,19 +7,28 @@ class RoleConfig {
   // Add more roles as needed
   // Add more roles as needed
 
+  // Page numbers (index into MainLayout's screen list).
+  static const int deliveriesPage = 0;
+  static const int stockPage = 1;
+  static const int returnsPage = 2;
+  static const int salesPage = 3;
+  static const int reportsPage = 4;
+  static const int profilePage = 5;
+  static const int homePage = 6;
+
   // Define which pages each role can access
   static Map<String, List<int>> rolePages = {
-    admin: [0, 1, 2, 3, 4, 5], // All pages
+    admin: [0, 1, 2, 3, 4, 5, 6], // All pages
     driver: [0, 2, 5],
-    user: [0, 1, 2, 3, 4, 5],
+    user: [0, 1, 2, 3, 4, 5, 6],
     //manager: [0, 1, 2, 3, 4, 5], // Only home and delivery
   };
 
   // Define default page for each role after login
   static Map<String, int> roleDefaultPage = {
-    admin: 3, // Home
-    driver: 0,
-    user: 3,
+    admin: homePage,
+    driver: deliveriesPage,
+    user: homePage,
     // manager: 3, // Delivery
   };
 

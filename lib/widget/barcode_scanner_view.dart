@@ -131,7 +131,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
+                    color: AppColors.textMuted,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -275,7 +275,7 @@ class _ControlButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: Colors.black45,
+          color: AppColors.textMuted,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(icon, color: color, size: 20),

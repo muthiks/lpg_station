@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:lpg_station/models/sale_item.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 
 class AddItemSheet extends StatefulWidget {
   // Only cylinder items (isAccessory == false) from the API stock
@@ -186,12 +188,12 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     child: TextField(
                       controller: searchController,
                       autofocus: true,
-                      style: const TextStyle(color: Colors.black87),
+                      style: const TextStyle(color: AppColors.text),
                       decoration: InputDecoration(
                         hintText: 'Search accessories...',
                         filled: true,
-                        fillColor: Colors.white,
-                        prefixIcon: const Icon(Icons.search),
+                        fillColor: AppColors.background,
+                        prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -306,26 +308,25 @@ class _AddItemSheetState extends State<AddItemSheet> {
   }
 
   Widget _buildChip(String label, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
+    return InkWell(
+      borderRadius: BorderRadius.circular(11),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        height: 42,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.primaryOrange
-              : Colors.white.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AppTheme.primaryOrange : Colors.white24,
-            width: 2,
-          ),
+          color: isSelected ? AppColors.accent : AppColors.background,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: isSelected ? AppColors.accent : AppColors.border),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: Colors.white,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            color: isSelected ? AppColors.onAccent : AppColors.textSoft,
+            fontSize: 14,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
       ),
@@ -356,43 +357,44 @@ class _AddItemSheetState extends State<AddItemSheet> {
 
     return SafeArea(
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.70,
-        decoration: BoxDecoration(
-          color: AppTheme.primaryBlue,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: AppColors.borderStrong)),
         ),
         child: Column(
           children: [
             // ── Header ──────────────────────────────────────────────────
+            const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 3, 16, 3),
+              width: 40,
+              height: 4,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                ),
+                color: AppColors.borderStrong,
+                borderRadius: BorderRadius.circular(2),
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Row(
                 children: [
-                  Icon(Icons.add_shopping_cart, color: AppTheme.primaryOrange),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      widget.existingItem != null ? 'Edit Item' : 'Add Item',
+                      widget.existingItem != null ? 'Edit item' : 'Add item',
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
                       ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
+                  SquareIconButton(
+                    icon: Icons.close,
+                    tooltip: 'Close',
+                    background: AppColors.raised,
+                    borderColor: AppColors.borderStrong,
+                    onTap: () => Navigator.pop(context),
                   ),
                 ],
               ),
@@ -411,9 +413,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         const Text(
                           'Select Cylinder',
                           style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            color: AppColors.textSoft,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -472,25 +474,25 @@ class _AddItemSheetState extends State<AddItemSheet> {
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
+                                    horizontal: 18,
+                                    vertical: 14,
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? AppTheme.primaryOrange
-                                        : Colors.white.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
+                                        ? AppColors.badgeBg
+                                        : AppColors.raised,
+                                    borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
                                       color: isSelected
-                                          ? AppTheme.primaryOrange
-                                          : Colors.white24,
-                                      width: 2,
+                                          ? AppColors.accent
+                                          : AppColors.borderStrong,
+                                      width: isSelected ? 1.5 : 1,
                                     ),
                                   ),
                                   child: Text(
                                     type['name'],
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: AppColors.text,
                                       fontWeight: isSelected
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -507,9 +509,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     const Text(
                       'Quantity',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        color: AppColors.textSoft,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -558,9 +560,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     const Text(
                       'Price Type',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        color: AppColors.textSoft,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -599,9 +601,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     const Text(
                       'Price per Unit',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        color: AppColors.textSoft,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -676,9 +678,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     const Text(
                       'Cylinder Status',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        color: AppColors.textSoft,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -771,7 +773,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                                 }
                               });
                             },
-                            activeThumbColor: AppTheme.primaryOrange,
+                            activeThumbColor: AppColors.onAccent,
+                            activeTrackColor: AppColors.accent,
                           ),
                         ],
                       ),
@@ -784,9 +787,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       const Text(
                         'Select Accessory',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          color: AppColors.textSoft,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -800,7 +803,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(8),
                             boxShadow: [
                               BoxShadow(
@@ -828,8 +831,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                                             : 'Select Accessory'),
                                   style: TextStyle(
                                     color: selectedAccessoryId != null
-                                        ? Colors.black87
-                                        : Colors.grey[600],
+                                        ? AppColors.text
+                                        : AppColors.textMuted,
                                     fontSize: 14,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -850,9 +853,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       const Text(
                         'Accessory Quantity',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          color: AppColors.textSoft,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -902,9 +905,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       const Text(
                         'Accessory Price Type',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          color: AppColors.textSoft,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -933,9 +936,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       const Text(
                         'Accessory Price per Unit',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          color: AppColors.textSoft,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1083,7 +1086,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
 
                     if (!hasCylinder && !hasAccessory) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        appSnackBar(
                           content: Text(
                             'Please select at least a cylinder or an accessory',
                           ),
@@ -1150,17 +1153,18 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     Navigator.pop(context);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryOrange,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.onAccent,
+                    minimumSize: const Size.fromHeight(54),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   child: Text(
-                    widget.existingItem != null ? 'Update Item' : 'Add Item',
+                    widget.existingItem != null ? 'Update item' : 'Add to sale',
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

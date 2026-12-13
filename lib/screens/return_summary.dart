@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:lpg_station/models/return_summary_model.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
+import 'package:intl/intl.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 
 class ReturnSummary extends StatefulWidget {
   const ReturnSummary({super.key});
@@ -145,12 +147,12 @@ class _ReturnSummaryState extends State<ReturnSummary> {
                   child: TextField(
                     controller: search,
                     autofocus: true,
-                    style: const TextStyle(color: Colors.black87),
+                    style: const TextStyle(color: AppColors.text),
                     decoration: InputDecoration(
                       hintText: 'Search stations...',
                       filled: true,
-                      fillColor: Colors.white,
-                      prefixIcon: const Icon(Icons.search),
+                      fillColor: AppColors.background,
+                      prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -244,11 +246,11 @@ class _ReturnSummaryState extends State<ReturnSummary> {
       lastDate: DateTime.now(),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.dark(
-            primary: AppTheme.primaryOrange,
-            onPrimary: Colors.white,
-            surface: AppTheme.primaryBlue,
-            onSurface: Colors.white,
+          colorScheme: const ColorScheme.dark(
+            primary: AppColors.accent,
+            onPrimary: AppColors.onAccent,
+            surface: AppColors.raised,
+            onSurface: AppColors.text,
           ),
         ),
         child: child!,
@@ -262,12 +264,19 @@ class _ReturnSummaryState extends State<ReturnSummary> {
 
   // ═══════════════════════════ BUILD ═══════════════════════════════════
 
+  String get _dateLabel {
+    final now = DateTime.now();
+    final d = _selectedDate;
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return 'Today · ${DateFormat('d MMM').format(d)}';
+    }
+    return DateFormat('EEE d MMM yyyy').format(d);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoadingStations) {
-      return Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryBlue),
-      );
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
     }
 
     if (_errorMessage != null && _stations.isEmpty) {
@@ -275,352 +284,241 @@ class _ReturnSummaryState extends State<ReturnSummary> {
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Station Selector ──────────────────────────
-        if (_stations.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: InkWell(
-              onTap: _showStationSelector,
-              child: _dropdownBox(
-                icon: Icons.warehouse,
-                text: _selectedStation?.stationName ?? 'Select Station',
-                hasValue: _selectedStation != null,
-              ),
-            ),
-          ),
-
-        if (_stations.length == 1 && _selectedStation != null)
-          _singleStationLabel(_selectedStation!.stationName),
-
-        const SizedBox(height: 12),
-
-        // ── Date Picker ───────────────────────────────
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: InkWell(
-            onTap: _pickDate,
-            child: _dropdownBox(
-              icon: Icons.calendar_today,
-              text:
-                  '${_selectedDate.day.toString().padLeft(2, '0')}/'
-                  '${_selectedDate.month.toString().padLeft(2, '0')}/'
-                  '${_selectedDate.year}',
-              hasValue: true,
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: PickerButton(
+                  icon: Icons.location_on_outlined,
+                  iconColor: AppColors.accentText,
+                  label: _selectedStation?.stationName ?? 'Select station',
+                  showChevron: _stations.length > 1,
+                  onTap: _stations.length > 1 ? _showStationSelector : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PickerButton(
+                  icon: Icons.calendar_today_outlined,
+                  label: _dateLabel,
+                  showChevron: false,
+                  onTap: _pickDate,
+                ),
+              ),
+            ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        // ── Content ───────────────────────────────────
+        const SizedBox(height: 14),
         Expanded(child: _buildContent()),
       ],
     );
   }
 
-  // ═══════════════════════════ CONTENT ═════════════════════════════════
-
-  Widget _buildContent() {
+  Widget _statusView() {
     if (_selectedStation == null) {
-      return _emptyState(
-        icon: Icons.warehouse,
-        title: 'Select a station to view return summary',
-        subtitle: 'Tap the dropdown above to choose a station',
+      return const EmptyState(
+        icon: Icons.warehouse_outlined,
+        title: 'Pick a station',
+        message: 'Tap the station box above to see its report.',
       );
     }
-
     if (_isLoadingData) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: AppTheme.primaryBlue),
-            const SizedBox(height: 16),
-            const Text(
-              'Loading summary...',
-              style: TextStyle(color: Colors.white70),
+      return const Center(child: CircularProgressIndicator(color: AppColors.accent));
+    }
+    return _errorView(_errorMessage!, _loadSummary);
+  }
+
+  Widget _rowsCard(List<Widget> rows) {
+    return Container(
+      decoration: AppTheme.card(radius: 16),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                border: i == rows.length - 1
+                    ? null
+                    : const Border(bottom: BorderSide(color: AppColors.border)),
+              ),
+              child: rows[i],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _qtyRow(String name, int qty, {String? detail}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(name, style: const TextStyle(color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
+        ),
+        if (detail != null) ...[
+          Flexible(
+            child: Text(
+              detail,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Text('$qty', style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+
+  Widget _errorView(String message, VoidCallback onRetry) => EmptyState(
+    icon: Icons.cloud_off,
+    title: 'Could not load the report',
+    message: message,
+    action: AccentButton(label: 'Try again', onPressed: onRetry),
+  );
+
+  Widget _buildContent() {
+    if (_selectedStation == null || _isLoadingData || _errorMessage != null) {
+      return _statusView();
+    }
+
+    final data = _summaryData;
+    if (data == null || data.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadSummary,
+        color: AppColors.accent,
+        backgroundColor: AppColors.surface,
+        child: ListView(
+          children: const [
+            SizedBox(height: 60),
+            EmptyState(
+              icon: Icons.assignment_return_outlined,
+              title: 'No returns found',
+              message: 'No received returns for this day and station.',
             ),
           ],
         ),
       );
     }
 
-    if (_errorMessage != null) {
-      return _errorView(_errorMessage!, _loadSummary);
-    }
+    final total = data.cylinders.fold<int>(0, (a, i) => a + i.quantity);
+    bool isTagged(ReturnSummaryItem i) => i.returnType.toLowerCase().startsWith('tag');
+    final tagged = data.cylinders.where(isTagged).fold<int>(0, (a, i) => a + i.quantity);
+    final untagged = total - tagged;
 
-    if (_summaryData == null || _summaryData!.isEmpty) {
-      return _emptyState(
-        icon: Icons.assignment_return,
-        title: 'No returns found',
-        subtitle: 'No received returns for the selected date and station.',
-      );
+    // Group rows by size, keeping the split by return type.
+    final bySize = <String, Map<String, int>>{};
+    for (final i in data.cylinders) {
+      final m = bySize.putIfAbsent(i.lubName, () => <String, int>{});
+      final key = i.returnType.isEmpty ? 'other' : i.returnType.toLowerCase();
+      m[key] = (m[key] ?? 0) + i.quantity;
     }
 
     return RefreshIndicator(
       onRefresh: _loadSummary,
-      color: AppTheme.primaryBlue,
+      color: AppColors.accent,
+      backgroundColor: AppColors.surface,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          _sectionHeader('Cylinders', Icons.propane_tank, Colors.white),
-          const SizedBox(height: 10),
-          ..._summaryData!.cylinders.map(_buildItemCard),
-        ],
-      ),
-    );
-  }
-
-  // ═══════════════════════════ CARD BUILDERS ════════════════════════════
-
-  Widget _buildItemCard(ReturnSummaryItem item) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
-      ),
-      child: Row(
-        children: [
-          // Name + return type
-          Expanded(
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppTheme.card(),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const Text('EMPTIES BACK', style: AppTheme.sectionLabel),
+                const SizedBox(height: 6),
                 Text(
-                  item.lubName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  '$total cylinders',
+                  style: const TextStyle(color: AppColors.info, fontSize: 32, fontWeight: FontWeight.w700),
                 ),
-                if (item.returnType.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Row(
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Text(
+                      'Tagged vs untagged',
+                      style: TextStyle(color: AppColors.text, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    const Spacer(),
+                    Text('$tagged · $untagged', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 10,
+                  child: Row(
                     children: [
-                      Icon(
-                        Icons.swap_horiz,
-                        size: 12,
-                        color: Colors.white.withOpacity(0.8),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.returnType,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.75),
-                          fontSize: 12,
+                      if (tagged > 0)
+                        Expanded(
+                          flex: tagged,
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
                         ),
-                      ),
+                      if (untagged > 0)
+                        Expanded(
+                          flex: untagged,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF4A5875),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                ],
+                ),
+                const SizedBox(height: 8),
+                const Wrap(
+                  spacing: 14,
+                  children: [
+                    _Legend(color: AppColors.success, label: 'Scanned'),
+                    _Legend(color: Color(0xFF4A5875), label: 'Counted by hand'),
+                  ],
+                ),
               ],
             ),
           ),
-          // Quantity badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryOrange.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppTheme.primaryOrange.withOpacity(0.7),
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  item.quantity.toString(),
-                  style: TextStyle(
-                    color: AppTheme.primaryOrange,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Qty',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
+          const SectionLabel('By size'),
+          _rowsCard(
+            bySize.entries.map((e) {
+              final qty = e.value.values.fold<int>(0, (a, b) => a + b);
+              final detail = e.value.entries.map((t) => '${t.value} ${t.key}').join(' · ');
+              return _qtyRow(e.key, qty, detail: detail);
+            }).toList(),
           ),
         ],
       ),
     );
   }
+}
 
-  // ═══════════════════════════ SMALL HELPERS ════════════════════════════
+class _Legend extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _Legend({required this.color, required this.label});
 
-  Widget _sectionHeader(String title, IconData icon, Color color) {
+  @override
+  Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: color, size: 18),
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
         ),
-        const SizedBox(width: 10),
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(color: AppColors.textSoft, fontSize: 12)),
       ],
-    );
-  }
-
-  Widget _dropdownBox({
-    required IconData icon,
-    required String text,
-    required bool hasValue,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: AppTheme.primaryOrange, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 14,
-                color: hasValue ? Colors.black87 : Colors.grey[600],
-                fontWeight: hasValue ? FontWeight.w500 : FontWeight.normal,
-              ),
-            ),
-          ),
-          Icon(Icons.arrow_drop_down, color: AppTheme.primaryBlue),
-        ],
-      ),
-    );
-  }
-
-  Widget _singleStationLabel(String name) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryBlue.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.primaryBlue.withOpacity(0.3)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.warehouse, color: AppTheme.primaryBlue, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Text(
-              'AUTO',
-              style: TextStyle(
-                color: Colors.green,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyState({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 80, color: Colors.white.withOpacity(0.2)),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.4),
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _errorView(String message, VoidCallback onRetry) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, color: AppTheme.primaryOrange, size: 48),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              message,
-              style: const TextStyle(color: Colors.white70),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: onRetry,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryBlue,
-            ),
-            child: const Text('Retry'),
-          ),
-        ],
-      ),
     );
   }
 }

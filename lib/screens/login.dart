@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,205 +28,217 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  InputDecoration _field({
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 16),
+      prefixIcon: Icon(icon, color: AppColors.textMuted),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: const EdgeInsets.symmetric(vertical: 18),
+      border: border(AppColors.border),
+      enabledBorder: border(AppColors.border),
+      disabledBorder: border(AppColors.border),
+      focusedBorder: border(AppColors.accent, 1.5),
+      errorBorder: border(AppColors.danger),
+      focusedErrorBorder: border(AppColors.danger, 1.5),
+      errorStyle: const TextStyle(color: AppColors.dangerText),
+    );
+  }
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: AppColors.textSoft,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       resizeToAvoidBottomInset: true,
-      body: Container(
-        decoration: BoxDecoration(gradient: AppTheme.primaryGradient),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 20),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              /// LOGO
+              Container(
+                width: 84,
+                height: 84,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Welcome back',
+                style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  height: 1.05,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Sign in to Luqman Gas station operations.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 15),
+              ),
+              const SizedBox(height: 32),
 
-                  /// 🔰 LOGO
-                  const Icon(Icons.lock, size: 64, color: Colors.white),
-                  const SizedBox(height: 12),
-
-                  const Text(
-                    'LOGIN',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+              /// FORM
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label('Username'),
+                    TextFormField(
+                      controller: _usernameCtrl,
+                      enabled: !_loading,
+                      style: const TextStyle(color: AppColors.text, fontSize: 16),
+                      cursorColor: AppColors.accent,
+                      textInputAction: TextInputAction.next,
+                      decoration: _field(
+                        hint: 'Enter your username',
+                        icon: Icons.person_outline,
+                      ),
+                      validator: (v) =>
+                          v == null || v.isEmpty ? 'Required' : null,
                     ),
-                  ),
-
-                  const SizedBox(height: 32),
-
-                  /// 🧾 FORM
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
+                    const SizedBox(height: 14),
+                    _label('Password'),
+                    TextFormField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscure,
+                      enabled: !_loading,
+                      style: const TextStyle(color: AppColors.text, fontSize: 16),
+                      cursorColor: AppColors.accent,
+                      onFieldSubmitted: (_) => _loading ? null : _login(),
+                      decoration: _field(
+                        hint: 'Enter your password',
+                        icon: Icons.lock_outline,
+                        suffix: IconButton(
+                          tooltip: _obscure ? 'Show password' : 'Hide password',
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            color: AppColors.textMuted,
+                          ),
+                          onPressed: _loading
+                              ? null
+                              : () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                      validator: (v) =>
+                          v == null || v.isEmpty ? 'Required' : null,
                     ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        children: [
-                          /// USERNAME
-                          TextFormField(
-                            controller: _usernameCtrl,
-                            enabled: !_loading, // Disable when loading
-                            decoration: InputDecoration(
-                              labelText: 'Username / Email',
-                              labelStyle: TextStyle(
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              hintText: 'Enter your username',
-                              hintStyle: TextStyle(
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.person_outline,
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              border: OutlineInputBorder(
-                                borderSide: BorderSide(color: Colors.white),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(color: Colors.white),
-                              ),
-                              disabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                                  color: Colors.white.withOpacity(0.5),
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            validator: (v) =>
-                                v == null || v.isEmpty ? 'Required' : null,
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _loading ? null : () {},
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.accentText,
+                        ),
+                        child: const Text(
+                          'Forgot password?',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
-
-                          const SizedBox(height: 16),
-
-                          /// PASSWORD
-                          TextFormField(
-                            controller: _passwordCtrl,
-                            obscureText: _obscure,
-                            enabled: !_loading, // Disable when loading
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              labelStyle: TextStyle(
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              hintText: 'Enter your password',
-                              hintStyle: TextStyle(
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.lock_outline,
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscure
-                                      ? Icons.visibility_off
-                                      : Icons.visibility,
-                                  color: _loading
-                                      ? Colors.white.withOpacity(0.5)
-                                      : Colors.white,
-                                ),
-                                onPressed: _loading
-                                    ? null
-                                    : () =>
-                                          setState(() => _obscure = !_obscure),
-                              ),
-                              border: OutlineInputBorder(
-                                borderSide: BorderSide(color: Colors.white),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(color: Colors.white),
-                              ),
-                              disabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                                  color: Colors.white.withOpacity(0.5),
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            validator: (v) =>
-                                v == null || v.isEmpty ? 'Required' : null,
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          /// 🔘 LOGIN BUTTON
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: ElevatedButton(
-                              onPressed: _loading ? null : _login,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0B2C3D),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: _loading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Text(
-                                      'LOGIN',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          /// 🔑 FORGOT PASSWORD
-                          TextButton(
-                            onPressed: _loading
-                                ? null
-                                : () {}, // Disable when loading
-                            child: Text(
-                              'Forgot password?',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _loading
-                                    ? Colors.white.withOpacity(0.5)
-                                    : Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
 
-                  const SizedBox(height: 24),
-                ],
+                    /// SIGN IN BUTTON
+                    SizedBox(
+                      height: 58,
+                      child: ElevatedButton(
+                        onPressed: _loading ? null : _login,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: AppColors.onAccent,
+                          disabledBackgroundColor: AppColors.accent.withValues(
+                            alpha: 0.55,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: _loading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: AppColors.onAccent,
+                                ),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Sign in',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Icon(Icons.arrow_forward, size: 20),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: AppTheme.card(radius: 16),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.verified_user_outlined, color: AppColors.success, size: 20),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'You stay signed in on this phone. You only see the stations you are assigned to.',
+                        style: TextStyle(
+                          color: AppColors.textSoft,
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -296,12 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
-      ),
+      appSnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 }

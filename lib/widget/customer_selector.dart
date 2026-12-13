@@ -99,12 +99,12 @@ class _CustomerSelectorSheetState extends State<CustomerSelectorSheet> {
             child: TextField(
               controller: searchController,
               autofocus: true,
-              style: const TextStyle(color: Colors.black87),
+              style: const TextStyle(color: AppColors.text),
               decoration: InputDecoration(
                 hintText: 'Search customers...',
                 filled: true,
-                fillColor: Colors.white,
-                prefixIcon: const Icon(Icons.search),
+                fillColor: AppColors.background,
+                prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                 suffixIcon: searchController.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),

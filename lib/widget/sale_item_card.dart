@@ -24,176 +24,149 @@ class SaleItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isAccessoryOnly = item.cylinderTypeName == 'Accessory Only';
 
-    return Card(
+    final String badge = isAccessoryOnly ? '' : item.cylinderTypeName;
+    final String title = isAccessoryOnly
+        ? '${item.accessoryName ?? 'Accessory'} × ${item.accessoryQuantity}'
+        : item.isTagged
+        ? '${item.cylinderStatus} × ${item.taggedBarcodes.length} scanned'
+        : '${item.cylinderStatus} × ${item.quantity}';
+    final String subtitle = isAccessoryOnly
+        ? '${formatCurrency(item.accessoryPrice ?? 0)} each'
+        : [
+            '${formatCurrency(item.price)} each',
+            if (item.hasAccessories && item.accessoryName != null)
+              '${item.accessoryName} × ${item.accessoryQuantity}',
+          ].join(' · ');
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      color: Colors.white.withOpacity(0.1),
+      decoration: AppTheme.card(radius: 16),
       child: Column(
         children: [
-          // Cylinder item display
-          if (!isAccessoryOnly)
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryOrange,
-                  borderRadius: BorderRadius.circular(8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.raised,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: isAccessoryOnly
+                      ? const Icon(Icons.build_circle_outlined, color: AppColors.info, size: 22)
+                      : Text(
+                          badge,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AppColors.info, fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
                 ),
-                child: Text(
-                  item.cylinderTypeName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          if (item.isTagged) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.successBg,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'Tagged',
+                                style: TextStyle(color: AppColors.successText, fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              title: Text(
-                item.isTagged
-                    ? 'Tagged (${item.taggedBarcodes.length} scanned)'
-                    : 'Qty: ${item.quantity} × ${formatCurrency(item.price)}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 13,
+                const SizedBox(width: 8),
+                Text(
+                  formatCurrency(item.totalAmount),
+                  style: const TextStyle(color: AppColors.text, fontSize: 15, fontWeight: FontWeight.w700),
                 ),
-              ),
-              subtitle: Row(
-                children: [
-                  Text(
-                    item.cylinderStatus,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                if (!hideActions) ...[
+                  IconButton(
+                    tooltip: 'Edit item',
+                    icon: const Icon(Icons.edit_outlined, color: AppColors.textSoft),
+                    onPressed: onEdit,
                   ),
-                  if (item.isTagged) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryOrange,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Text(
-                        'TAGGED',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              trailing: hideActions
-                  ? Text(
-                      formatCurrency(item.totalAmount),
-                      style: TextStyle(
-                        color: AppTheme.primaryOrange,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatCurrency(item.totalAmount),
-                          style: TextStyle(
-                            color: AppTheme.primaryOrange,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit, color: Colors.white),
-                          onPressed: onEdit,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: onDelete,
-                        ),
-                      ],
-                    ),
+                  IconButton(
+                    tooltip: 'Remove item',
+                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                    onPressed: onDelete,
+                  ),
+                ] else
+                  const SizedBox(width: 6),
+              ],
             ),
+          ),
 
-          // Accessory-only item display
-          if (isAccessoryOnly && item.hasAccessories)
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryOrange,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.build_circle, color: Colors.white, size: 18),
-              ),
-              title: Text(
-                item.accessoryName ?? 'Accessory',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              subtitle: Text(
-                'Qty: ${item.accessoryQuantity} × ${formatCurrency(item.accessoryPrice ?? 0)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-              trailing: hideActions
-                  ? Text(
-                      formatCurrency(item.totalAmount),
-                      style: TextStyle(
-                        color: AppTheme.primaryOrange,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatCurrency(item.totalAmount),
-                          style: TextStyle(
-                            color: AppTheme.primaryOrange,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit, color: Colors.white),
-                          onPressed: onEdit,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: onDelete,
-                        ),
-                      ],
-                    ),
-            ),
-
-          // Show scanned barcodes for tagged items
+          // Scanned barcodes for tagged items
           if (item.isTagged && item.taggedBarcodes.isNotEmpty)
             Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.black.withOpacity(0.2)),
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
               child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
+                spacing: 6,
+                runSpacing: 6,
                 children: item.taggedBarcodes.map((barcode) {
-                  return Chip(
-                    label: Text(
-                      barcode,
-                      style: const TextStyle(fontSize: 10, color: Colors.white),
+                  return Container(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    backgroundColor: AppTheme.primaryBlue,
-                    deleteIcon: const Icon(
-                      Icons.close,
-                      size: 16,
-                      color: Colors.white,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          barcode,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.text,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => onBarcodeDeleted(barcode),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(Icons.close, size: 14, color: AppColors.textMuted),
+                          ),
+                        ),
+                      ],
                     ),
-                    onDeleted: () => onBarcodeDeleted(barcode),
                   );
                 }).toList(),
               ),

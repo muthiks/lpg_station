@@ -11,7 +11,7 @@ class SuccessDialog extends StatelessWidget {
 
     return const Dialog(
       backgroundColor: Colors.transparent,
-      child: Icon(Icons.check_circle, size: 80, color: Colors.green),
+      child: Icon(Icons.check_circle, size: 80, color: Color(0xFF2FD08A)),
     );
   }
 }

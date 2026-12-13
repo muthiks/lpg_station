@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/screens/sale_summary.dart';
 import 'package:lpg_station/screens/return_summary.dart';
 
@@ -41,60 +42,30 @@ class _SummaryTabsContainerState extends State<SummaryTabsContainer>
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Stack(
+      bottom: false,
+      child: Column(
         children: [
+          const ScreenHeader(title: 'Reports'),
           Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: AnimatedBuilder(
+              animation: _tabController,
+              builder: (context, _) => SegmentedTabs(
+                labels: const ['Sales', 'Returns'],
+                selected: _tabController.index,
+                onChanged: (i) => _tabController.animateTo(i),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(0, 15, 0, 20),
-                  child: Text(
-                    'SALES & RETURNS',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: TabBar(
-                    controller: _tabController,
-                    indicator: BoxDecoration(
-                      color: AppTheme.primaryBlue,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    labelColor: Colors.white,
-                    unselectedLabelColor: Colors.white70,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: Colors.transparent,
-                    tabs: const [
-                      Tab(text: 'SALE SUMMARY'),
-                      Tab(text: 'RETURN SUMMARY'),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 15),
-
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _loadSaleSummary ? const SaleSummary() : const SizedBox(),
-
-                      _loadReturnSummary
-                          ? const ReturnSummary()
-                          : const Center(child: CircularProgressIndicator()),
-                    ],
-                  ),
-                ),
+                _loadSaleSummary ? const SaleSummary() : const SizedBox(),
+                _loadReturnSummary
+                    ? const ReturnSummary()
+                    : const Center(child: CircularProgressIndicator(color: AppColors.accent)),
               ],
             ),
           ),

@@ -1,10 +1,9 @@
 import 'dart:io';
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lpg_station/screens/delivery_list.dart';
+import 'package:lpg_station/screens/home.dart';
 import 'package:lpg_station/screens/login.dart';
-import 'package:lpg_station/screens/notification_list.dart';
 import 'package:lpg_station/screens/profile.dart';
 import 'package:lpg_station/screens/return_container.dart';
 import 'package:lpg_station/screens/sale_container.dart';
@@ -16,6 +15,7 @@ import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/services/notification_service.dart';
 import 'package:lpg_station/services/role_config.dart';
 import 'package:lpg_station/theme/theme.dart';
+import 'package:lpg_station/widget/app_snack.dart';
 import 'package:lpg_station/widget/gradient_scaffold.dart';
 
 void main() async {
@@ -36,6 +36,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Luqman Gas',
       theme: primaryTheme,
       debugShowCheckedModeBanner: false,
       initialRoute: '/',
@@ -56,25 +57,48 @@ class MainLayout extends StatefulWidget {
   State<MainLayout> createState() => _MainLayoutState();
 }
 
+class _NavItem {
+  final int page;
+  final IconData icon;
+  final String label;
+  const _NavItem(this.page, this.icon, this.label);
+}
+
 class _MainLayoutState extends State<MainLayout> {
   late int selectedIndex;
   late final List<Widget> screens;
   late List<Widget> accessibleScreens;
-  late List<Widget> accessibleNavItems;
   late List<int> accessibleIndices;
 
   final NotificationService _notificationService = NotificationService();
 
+  /// Set by Home's "New sale" button; SaleContainer opens straight into Add.
+  final ValueNotifier<bool> _newSaleRequest = ValueNotifier(false);
+
+  // Bottom bar order. Profile only shows for roles without Home (drivers);
+  // everyone else reaches it from the Home header.
+  static const List<_NavItem> _navItems = [
+    _NavItem(RoleConfig.homePage, Icons.home_outlined, 'Home'),
+    _NavItem(RoleConfig.salesPage, Icons.receipt_long_outlined, 'Sales'),
+    _NavItem(RoleConfig.deliveriesPage, Icons.local_shipping_outlined, 'Deliveries'),
+    _NavItem(RoleConfig.stockPage, Icons.inventory_2_outlined, 'Stock'),
+    _NavItem(RoleConfig.returnsPage, Icons.assignment_return_outlined, 'Returns'),
+    _NavItem(RoleConfig.reportsPage, Icons.bar_chart_rounded, 'Reports'),
+    _NavItem(RoleConfig.profilePage, Icons.person_outline, 'Profile'),
+  ];
+
   @override
   void initState() {
     super.initState();
+    // Index = RoleConfig.*Page
     screens = [
       const DeliveryList(),
       const StockTabsContainer(),
       const ReturnContainer(),
-      const SaleContainer(),
+      SaleContainer(newSaleRequest: _newSaleRequest),
       const SummaryTabsContainer(),
       const ProfileScreen(),
+      HomeScreen(onNavigate: navigateToIndex, onNewSale: _openNewSale),
     ];
 
     final userRole = AuthService.instance.userRole;
@@ -92,28 +116,27 @@ class _MainLayoutState extends State<MainLayout> {
 
     // ── Start notification polling ────────────────────────────────────────
     _notificationService.startPolling();
-    _notificationService.addListener(_onNotificationUpdate);
   }
 
   @override
   void dispose() {
-    _notificationService.removeListener(_onNotificationUpdate);
     _notificationService.stopPolling();
+    _newSaleRequest.dispose();
     super.dispose();
   }
 
-  void _onNotificationUpdate() {
-    if (mounted) {
-      setState(() {}); // Rebuild to update notification badge
-    }
+  void _openNewSale() {
+    _newSaleRequest.value = true;
+    navigateToIndex(RoleConfig.salesPage);
   }
 
+  /// 🔹 Centralized navigation method (page = RoleConfig.*Page)
   void navigateToIndex(int index) {
     final userRole = AuthService.instance.userRole;
     if (!RoleConfig.hasAccessToPage(userRole, index)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('You do not have access to this page'),
+        appSnackBar(
+          content: const Text('You do not have access to this page'),
           backgroundColor: Colors.red,
         ),
       );
@@ -128,185 +151,77 @@ class _MainLayoutState extends State<MainLayout> {
     }
   }
 
-  Future<bool> _confirmLogout() async {
-    return await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Confirm Logout', style: TextStyle(fontSize: 15)),
-            content: const Text(
-              'Are you sure you want to log out?',
-              style: TextStyle(color: Colors.black),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryOrange,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Logout'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final items = <Widget>[
-      const Icon(Icons.delivery_dining_sharp, size: 25),
-      const Icon(Icons.warehouse_sharp, size: 25),
-      const Icon(Icons.download_sharp, size: 25),
-      const Icon(Icons.shopping_cart_checkout_sharp, size: 25),
-      const Icon(Icons.bar_chart_sharp, size: 25),
-      const Icon(Icons.person_2_sharp, size: 25),
-    ];
-
-    final accessibleNavItems = accessibleIndices
-        .map((index) => items[index])
+    final currentPage = accessibleIndices[selectedIndex];
+    final hasHome = accessibleIndices.contains(RoleConfig.homePage);
+    final navItems = _navItems
+        .where((n) => accessibleIndices.contains(n.page))
+        .where((n) => !(hasHome && n.page == RoleConfig.profilePage))
         .toList();
 
     return GradientScaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.warehouse, color: Colors.white, size: 22),
-            const SizedBox(width: 8),
-            Text(
-              'Luqman Gas',
-              style: TextStyle(
-                color: AppTheme.titleColor,
-                fontSize: 15,
-                letterSpacing: 1,
-                fontWeight: FontWeight.bold,
-              ),
+      extendBody: true,
+      // The floating bar is 64 high with 12 below it (plus the phone's own
+      // bottom inset). Screens get exactly that much room and no extra
+      // inset of their own, so their bottom buttons sit just above the bar.
+      body: Builder(
+        builder: (context) {
+          final inset = MediaQueryData.fromView(View.of(context)).padding.bottom;
+          return MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 64 + 12 + inset),
+              // No app bar any more: each page draws its own header under the status bar.
+              child: SafeArea(bottom: false, child: accessibleScreens[selectedIndex]),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                AuthService.instance.userRole ?? 'User',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          // ── Notification Bell (only show if there are notifications) ──────
-          if (_notificationService.unreadCount > 0)
-            SizedBox(
-              width: 48,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.notifications,
-                      color: Colors.white,
-                      size: 26,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const NotificationListScreen(),
-                        ),
-                      ).then((_) {
-                        // Refresh count after returning from notification screen
-                        _notificationService.fetchUnreadCount();
-                      });
-                    },
-                  ),
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      child: Text(
-                        _notificationService.unreadCount > 99
-                            ? '99+'
-                            : '${_notificationService.unreadCount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-          // ── Logout Button ──────────────────────────────────────────────────
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              icon: const Icon(Icons.logout, color: Colors.white),
-              onPressed: () async {
-                final shouldLogout = await _confirmLogout();
-
-                if (!shouldLogout) return;
-
-                await AuthService.instance.logout();
-
-                if (mounted) {
-                  Navigator.of(
-                    context,
-                  ).pushNamedAndRemoveUntil('/auth', (route) => false);
-                }
-              },
-            ),
-          ),
-        ],
+          );
+        },
       ),
-      body: accessibleScreens[selectedIndex],
       navigationBar: SafeArea(
-        bottom: true,
-        child: Theme(
-          data: Theme.of(
-            context,
-          ).copyWith(iconTheme: IconThemeData(color: AppTheme.primaryOrange)),
-          child: CurvedNavigationBar(
-            color: AppTheme.primaryBlue,
-            buttonBackgroundColor: Colors.white,
-            items: accessibleNavItems,
-            backgroundColor: Colors.transparent,
-            height: 50,
-            animationCurve: Curves.easeInOut,
-            animationDuration: const Duration(milliseconds: 300),
-            index: selectedIndex,
-            onTap: (index) {
-              setState(() {
-                selectedIndex = index;
-              });
-            },
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.raised,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.borderStrong),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: navItems.map((n) {
+                final selected = n.page == currentPage;
+                return Tooltip(
+                  message: n.label,
+                  child: Semantics(
+                    label: n.label,
+                    selected: selected,
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(15),
+                      onTap: () => navigateToIndex(n.page),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: selected ? AppColors.accent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Icon(
+                          n.icon,
+                          size: 24,
+                          color: selected ? AppColors.onAccent : AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         ),
       ),
