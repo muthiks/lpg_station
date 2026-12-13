@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final role = AuthService.instance.userRole ?? 'User';
+    final role = RoleConfig.label(AuthService.instance.userRole);
     final name = AuthService.instance.userName ?? role;
 
     return SafeArea(

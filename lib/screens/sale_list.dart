@@ -6,6 +6,7 @@ import 'package:lpg_station/widget/app_snack.dart';
 import 'package:intl/intl.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
+import 'package:lpg_station/services/role_config.dart';
 import 'package:lpg_station/theme/theme.dart';
 import 'package:lpg_station/widget/confirm_box.dart';
 import 'package:lpg_station/widget/night_ui.dart';
@@ -48,13 +49,12 @@ class _SaleListState extends State<SaleList> {
   final _dateFormat = DateFormat('d/M/yyyy');
 
   // ── Permission getters ────────────────────────────────────────────────
-  bool get _isDriver => widget.userRole.toLowerCase() == 'driver';
-  bool get _isManager => widget.userRole.toLowerCase() == 'user';
-  bool get _isAdmin => widget.userRole.toLowerCase() == 'admin';
-  bool get _isSuperOrAdmin =>
-      ['super', 'admin'].contains(widget.userRole.toLowerCase());
-  bool get _canManageSales =>
-      ['super', 'admin', 'user'].contains(widget.userRole.toLowerCase());
+  // SuperAdmin counts as Admin everywhere (RoleConfig.isAdmin).
+  bool get _isDriver => RoleConfig.isDriver(widget.userRole);
+  bool get _isManager => RoleConfig.isUser(widget.userRole);
+  bool get _isAdmin => RoleConfig.isAdmin(widget.userRole);
+  bool get _isSuperOrAdmin => RoleConfig.isAdmin(widget.userRole);
+  bool get _canManageSales => _isAdmin || _isManager;
 
   @override
   void initState() {

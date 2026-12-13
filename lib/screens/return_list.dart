@@ -4,6 +4,7 @@ import 'package:lpg_station/widget/app_snack.dart';
 import 'package:lpg_station/models/cylinder_return.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/services/auth_service.dart';
+import 'package:lpg_station/services/role_config.dart';
 import 'package:lpg_station/theme/theme.dart';
 import 'package:lpg_station/widget/night_ui.dart';
 import 'package:lpg_station/widget/return_card.dart';
@@ -21,10 +22,11 @@ class ReturnsList extends StatefulWidget {
 class _ReturnsListState extends State<ReturnsList>
     with SingleTickerProviderStateMixin {
   // ── Role helpers ─────────────────────────────────────────────────────────
-  String get _role => AuthService.instance.userRole?.toLowerCase() ?? 'driver';
-  bool get _isDriver => _role == 'driver';
-  bool get _isManager => _role == 'user';
-  bool get _isAdmin => _role == 'admin';
+  // No role at all is treated as Driver (least access). SuperAdmin counts as Admin.
+  String get _role => AuthService.instance.userRole ?? RoleConfig.driver;
+  bool get _isDriver => RoleConfig.isDriver(_role);
+  bool get _isManager => RoleConfig.isUser(_role);
+  bool get _isAdmin => RoleConfig.isAdmin(_role);
 
   // Driver  → 1 tab : My Returns (New only)
   // Manager → 2 tabs: New | Received

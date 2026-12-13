@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lpg_station/models/sale_model.dart';
 import 'package:lpg_station/services/api_service.dart';
 import 'package:lpg_station/services/auth_service.dart';
+import 'package:lpg_station/services/role_config.dart';
 import 'package:lpg_station/theme/theme.dart';
 import 'package:lpg_station/widget/confirm_box.dart';
 import 'package:lpg_station/widget/night_ui.dart';
@@ -60,7 +61,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final role = AuthService.instance.userRole ?? 'User';
+    final role = RoleConfig.label(AuthService.instance.userRole);
     final name = AuthService.instance.userName ?? role;
 
     final body = SafeArea(
