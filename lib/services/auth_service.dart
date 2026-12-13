@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:lpg_station/services/api_config.dart';
 import 'package:http/http.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,9 +17,8 @@ class AuthService {
   // ------------------------
   // API
   // ------------------------
-  //static const String _baseUrl = 'https://10.0.2.2:7179/api/Account';
-  static const String _baseUrl =
-      'https://luqman-staging.lqadmin.com/api/Account';
+  // Server is picked at run/build time: see ApiConfig (default live, --dart-define=API=demo|local|<url>).
+  static String get _baseUrl => ApiConfig.accountApi;
 
   factory AuthService() {
     return instance;
@@ -88,11 +88,19 @@ class AuthService {
       // log('STATUS: ${response.statusCode}');
       // log('BODY: ${response.body}');
 
-      final responseData = jsonDecode(response.body) as Map<String, dynamic>;
+      Map<String, dynamic> responseData;
+      try {
+        responseData = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {
+        // Not JSON (wrong address, server error page): say which server answered.
+        responseData = {
+          'LoginError':
+              'The server at ${ApiConfig.server} answered ${response.statusCode}. '
+              'Check that the API is running and the app points at it.',
+        };
+      }
 
-      // log('STATUS: $responseData');
-
-      if (responseData.toString().contains('token')) {
+      if (responseData['token'] != null) {
         _token = responseData['token'];
         _expiryDate = DateTime.parse(responseData['expiration']);
         _userId = responseData['userid'];

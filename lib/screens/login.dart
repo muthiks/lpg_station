@@ -1,7 +1,10 @@
+import 'dart:developer';
 import 'dart:io';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lpg_station/services/api_config.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/theme/theme.dart';
 import 'package:lpg_station/widget/app_snack.dart';
@@ -104,6 +107,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Sign in to Luqman Gas station operations.',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 15),
               ),
+              // Development builds show which server they sign in to.
+              if (!kReleaseMode) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Server: ${ApiConfig.server}',
+                  style: const TextStyle(color: AppColors.warnText, fontSize: 12),
+                ),
+              ],
               const SizedBox(height: 32),
 
               /// FORM
@@ -273,7 +284,15 @@ class _LoginScreenState extends State<LoginScreen> {
         // );
         Navigator.of(context).pushReplacementNamed('/home');
       } else {
-        _showError(response['message'] ?? 'Invalid username or password');
+        // The API explains why in LoginError (wrong password, locked out, ...).
+        _showError(
+          (response['LoginError'] ??
+                  response['loginError'] ??
+                  response['message'] ??
+                  response['Message'] ??
+                  'Invalid username or password')
+              .toString(),
+        );
       }
     } on SocketException catch (_) {
       // No internet connection
@@ -289,10 +308,16 @@ class _LoginScreenState extends State<LoginScreen> {
       String errorMessage = e.toString().replaceAll('Exception:', '').trim();
 
       // Check for common network-related errors in the message
-      if (errorMessage.toLowerCase().contains('network') ||
-          errorMessage.toLowerCase().contains('connection') ||
-          errorMessage.toLowerCase().contains('failed host lookup')) {
-        _showError('Network error. Please check your internet connection.');
+      final lower = errorMessage.toLowerCase();
+      if (lower.contains('failed host lookup') ||
+          lower.contains('connection refused') ||
+          lower.contains('connection closed') ||
+          lower.contains('network is unreachable') ||
+          lower.contains('handshake')) {
+        // Name the server so a wrong or offline address is obvious.
+        _showError('Cannot reach the server at ${ApiConfig.server}. '
+            'Check your internet, or that this server is online.');
+        log('Login failed: $errorMessage');
       } else if (errorMessage.isEmpty) {
         _showError('An error occurred. Please try again.');
       } else {

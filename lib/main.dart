@@ -11,6 +11,7 @@ import 'package:lpg_station/screens/splash_screen.dart';
 import 'package:lpg_station/screens/store_container.dart';
 import 'package:lpg_station/screens/summary_container.dart';
 import 'package:lpg_station/services/auth_gate.dart';
+import 'package:lpg_station/services/api_config.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/services/notification_service.dart';
 import 'package:lpg_station/services/role_config.dart';
@@ -26,7 +27,11 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  // HttpOverrides.global = MyHttpOverrides();
+  // Local development API (--dart-define=API=local): accept its self-signed
+  // certificate. Never in a release build, never for live or demo.
+  if (ApiConfig.trustDevCertificate) {
+    HttpOverrides.global = MyHttpOverrides();
+  }
   runApp(const MyApp());
 }
 

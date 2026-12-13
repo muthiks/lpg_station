@@ -2,16 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:lpg_station/services/api_config.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:lpg_station/models/notification_model.dart';
 import 'package:lpg_station/services/auth_service.dart';
 
 class NotificationService extends ChangeNotifier {
-  // static const String _baseUrl = 'https://10.0.2.2:7179/api/LpgMobile';
-  static const String _baseUrl =
-      'https://luqman-staging.lqadmin.com/api/LpgMobile';
-  //static const String _baseUrl = 'https://lqadmin.com/api/LpgMobile';
+  // Server is picked at run/build time: see ApiConfig (default live, --dart-define=API=demo|local|<url>).
+  static String get _baseUrl => ApiConfig.mobileApi;
 
   static const String _apiKey =
       'xj0F3qtEyk2Gyytvlc4FaEaazHMSyZCER4mXskX3IatStgDORlMvpwcEYQ4bowRxTsUbKSgBxcYtczV89djWtHoGea9Zv1w0Rfxt86l82ibSdWtQe0mgSioVK9Hesj7Q';
