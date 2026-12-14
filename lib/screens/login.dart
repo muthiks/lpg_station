@@ -8,6 +8,7 @@ import 'package:lpg_station/services/api_config.dart';
 import 'package:lpg_station/services/auth_service.dart';
 import 'package:lpg_station/theme/theme.dart';
 import 'package:lpg_station/widget/app_snack.dart';
+import 'package:lpg_station/widget/night_ui.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -70,6 +71,143 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
+  /// Debug-only box: shows Development / Production and the address; tap to change.
+  Widget _serverSwitch() {
+    final dev = ApiConfig.isDevelopment;
+    return Material(
+      color: dev ? AppColors.warnBg : AppColors.successBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: dev ? AppColors.warnBorder : AppColors.successBorder),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _loading ? null : _openServerSheet,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                dev ? Icons.computer : Icons.public,
+                size: 20,
+                color: dev ? AppColors.warnText : AppColors.successText,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dev ? 'Development server' : 'Production server',
+                      style: TextStyle(
+                        color: dev ? AppColors.warnText : AppColors.successText,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      ApiConfig.server,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.textSoft, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                'Change',
+                style: TextStyle(
+                  color: dev ? AppColors.warnText : AppColors.successText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openServerSheet() async {
+    var env = ApiConfig.environment;
+    final urlCtrl = TextEditingController(text: ApiConfig.savedDevelopmentUrl);
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SheetFrame(
+            title: 'Server',
+            subtitle: 'Debug builds only. Release builds always use production.',
+            footer: AccentButton(
+              label: 'Use this server',
+              expand: true,
+              height: 52,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              children: [
+                SegmentedTabs(
+                  labels: const ['Development', 'Production'],
+                  selected: env == AppEnvironment.development ? 0 : 1,
+                  background: AppColors.background,
+                  onChanged: (i) => setSheet(() {
+                    env = i == 0 ? AppEnvironment.development : AppEnvironment.production;
+                  }),
+                ),
+                const SizedBox(height: 16),
+                if (env == AppEnvironment.development) ...[
+                  _label('Development address'),
+                  TextField(
+                    controller: urlCtrl,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    style: const TextStyle(color: AppColors.text, fontSize: 15),
+                    cursorColor: AppColors.accent,
+                    decoration: _field(
+                      hint: 'Automatic (${_autoDevHint()})',
+                      icon: Icons.computer,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Leave empty for the emulator or simulator. On a real phone, type your PC\'s Wi-Fi '
+                    'address with the port, e.g. https://192.168.1.20:7179. The PC and phone must be '
+                    'on the same Wi-Fi.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.45),
+                  ),
+                ] else
+                  const Text(
+                    'https://lqadmin.com: live data. Sales and deliveries you record are real.',
+                    style: TextStyle(color: AppColors.textSoft, fontSize: 13, height: 1.45),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (saved == true) {
+      await ApiConfig.set(env, devUrl: urlCtrl.text);
+      if (mounted) setState(() {});
+    }
+    urlCtrl.dispose();
+  }
+
+  String _autoDevHint() {
+    final s = ApiConfig.savedDevelopmentUrl.trim().isEmpty
+        ? ApiConfig.developmentServer
+        : 'https://10.0.2.2:7179';
+    return s.replaceFirst('https://', '');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -107,13 +245,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Sign in to Luqman Gas station operations.',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 15),
               ),
-              // Development builds show which server they sign in to.
+              // Debug builds: which server, and a tap to switch it.
               if (!kReleaseMode) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Server: ${ApiConfig.server}',
-                  style: const TextStyle(color: AppColors.warnText, fontSize: 12),
-                ),
+                const SizedBox(height: 14),
+                _serverSwitch(),
               ],
               const SizedBox(height: 32),
 
@@ -315,8 +450,10 @@ class _LoginScreenState extends State<LoginScreen> {
           lower.contains('network is unreachable') ||
           lower.contains('handshake')) {
         // Name the server so a wrong or offline address is obvious.
-        _showError('Cannot reach the server at ${ApiConfig.server}. '
-            'Check your internet, or that this server is online.');
+        _showError(ApiConfig.isDevelopment
+            ? 'Cannot reach your development API at ${ApiConfig.server}. '
+                  'Is luqman-app.Server running? On a real phone, set your PC\'s Wi-Fi address under Server.'
+            : 'Cannot reach the server at ${ApiConfig.server}. Check your internet connection.');
         log('Login failed: $errorMessage');
       } else if (errorMessage.isEmpty) {
         _showError('An error occurred. Please try again.');

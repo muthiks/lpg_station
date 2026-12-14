@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lpg_station/screens/delivery_list.dart';
@@ -27,9 +28,12 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  // Local development API (--dart-define=API=local): accept its self-signed
-  // certificate. Never in a release build, never for live or demo.
-  if (ApiConfig.trustDevCertificate) {
+  // Development or production server (lib/config/environment.dart).
+  await ApiConfig.load();
+
+  // Debug builds accept the self-signed certificate of the development API
+  // (and only that host). Release builds never do.
+  if (!kReleaseMode) {
     HttpOverrides.global = MyHttpOverrides();
   }
   runApp(const MyApp());
@@ -238,7 +242,8 @@ class MyHttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
-      ..badCertificateCallback =
-          (X509Certificate cert, String host, int port) => true;
+      ..badCertificateCallback = (X509Certificate cert, String host, int port) =>
+          // Checked on every connection, so switching servers takes effect at once.
+          host == ApiConfig.trustedDevHost;
   }
 }
